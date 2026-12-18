@@ -365,7 +365,7 @@ the link check:
 | Area | Tools |
 | --- | --- |
 | Python | Ruff (lint and format) and ty (types), with the rules of the maintainer's uv template, kept whole: typed signatures everywhere; pytest on Python 3.12, 3.13 and 3.14, with branch coverage of `src/` and `tools/` in the summary of a run; pytest also reads the imports of the domain and of the ports: none points outward |
-| Package | the wheel and the source archive are built on every pull request, and the wheel is installed alone and its command run: a file left out of the wheel fails there, not at a user's |
+| Package | the wheel and the source archive are built on every pull request, and the wheel is installed alone and its command run: a file left out of the wheel fails there, not at a user's; pytest builds both from a folder that holds files git ignores, and fails when one of them is carried |
 | Markdown | markdownlint-cli2, pytest (links between the files of the repository, anchors as GitHub writes them, the index of the decision records), lychee (every address, on pull requests and weekly) |
 | Social preview | pytest reads the committed images (size, weight) and their page: its texts are those of the README, a colour is written in a palette only, each text has a contrast of 4.5:1 or more in both themes |
 | Editor | `.editorconfig`, the maintainer's template with a section for this repository: encoding, line endings and indentation of each kind of file |

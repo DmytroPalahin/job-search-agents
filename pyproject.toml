@@ -61,9 +61,15 @@ Issues = "https://github.com/DmytroPalahin/job-search-agents/issues"
 Changelog = "https://github.com/DmytroPalahin/job-search-agents/blob/main/CHANGELOG.md"
 
 [build-system]
-# uv's own backend: src/<package_name>/ layout, no extra configuration
+# uv's own backend: src/<package_name>/ layout
 requires = ["uv_build>=0.13,<0.14"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+# the backend leaves out __pycache__, *.pyc and *.pyo by itself; the file Finder
+# writes into a folder it has shown is left out here, at any depth. What the source
+# archive leaves out, the wheel leaves out too.
+source-exclude = [".DS_Store"]
 
 
 # The same ruff rules live in three places; change all three together:

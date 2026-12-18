@@ -40,4 +40,9 @@ configuration may change in a **minor** version; a **patch** version fixes a bug
   is refused with the line and the reason of each mistake. The repository shows an invented example of
   each file in `conf/example/`, and the names of the variables in `.env.example`.
 
+### Fixed
+
+- A wheel and a source archive built on macOS no longer carry the `.DS_Store` files Finder writes into
+  the folders of the package.
+
 [Unreleased]: https://github.com/DmytroPalahin/job-search-agents/commits/main
