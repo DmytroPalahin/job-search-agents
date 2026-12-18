@@ -18,5 +18,9 @@ configuration may change in a **minor** version; a **patch** version fixes a bug
 - A `Makefile` with one command per task, listed by `make help`: `make check` runs what CI runs.
 - This changelog, checked by `make changelog`, and `make release-check`, which says whether a commit can
   be tagged.
+- The workflows: **CI** runs the hooks, the tests on Python 3.12, 3.13 and 3.14 and a build of the
+  package on every pull request; **Release** publishes a tag `vX.Y.Z` as a GitHub release, with the
+  wheel, the source archive and their provenance attestation; **Links** requests every link once a week.
+  Dependabot proposes the new versions of the actions, of the Python packages and of the hooks.
 
 [Unreleased]: https://github.com/DmytroPalahin/job-search-agents/commits/main
