@@ -7,15 +7,17 @@ a choice, the [decision records](adr/README.md).
 > [!NOTE]
 > The repository holds the foundations today (the package with its command line, the checks, CI/CD and
 > the rules), the first types of the pipeline (a posting and the port of a source), the settings, the
-> HTTP client of the connectors and the first three of them, Greenhouse, Lever and Ashby, and the store
-> that keeps the postings and their history in PostgreSQL.
+> HTTP client of the connectors and the first three of them, Greenhouse, Lever and Ashby, the store
+> that keeps the postings and their history in PostgreSQL, and the first step of the pipeline:
+> `hustleops collect`.
 > The sections marked **planned** describe the design the [roadmap](../README.md#-status-and-roadmap)
 > builds; each one is rewritten with the pull request that makes it real.
 
 | Section | State |
 | --- | --- |
 | [Goals and non-goals](#-goals-and-non-goals) | decided |
-| [Pipeline](#-pipeline), [Agents](#-agents) | planned |
+| [Pipeline](#-pipeline): [collection](#collection) | in place |
+| [Pipeline](#-pipeline): the steps that call a model; [Agents](#-agents) | planned |
 | [Sources](#-sources): [the posting](#the-posting), [the port](#the-port), [the errors](#the-errors), [the client](#the-client), [the connectors](#the-connectors) of [three sources](#the-sources-that-are-read) | in place |
 | [Sources](#-sources): [the connectors to come](#the-sources-to-come) | planned |
 | [Data](#-data): [the tables](#the-tables) of the collection, [the store](#the-store), [the migrations](#the-migrations), [the database of a developer and of the tests](#the-database-of-a-developer-and-of-the-tests) | in place |
@@ -52,7 +54,7 @@ a choice, the [decision records](adr/README.md).
 
 ## 🔄 Pipeline
 
-**Planned.**
+The first step, [collection](#collection), is in place; the steps that call a model are **planned**.
 
 ```mermaid
 flowchart LR
@@ -91,6 +93,51 @@ The **scout agent** is outside the schedule. Given the career site of a company,
 connector reads it and with which settings, runs the connector and checks that the postings it returns
 look like postings. It is started when a source is added, and again when a connector that worked starts
 returning nothing: the model works when a source is configured, not each time it is read.
+
+### Collection
+
+`hustleops collect` reads the companies of the watchlist one after the other, each at its source, and
+hands every answer to [the store](#the-store), which says what the answer changed
+([ADR-0026](adr/0026-a-run-reads-every-company-and-says-what-it-could-not-read.md)).
+
+```console
+$ hustleops collect
+run 4, started 2026-12-21 08:00 UTC: 2 of 3 companies read
+
+company           connector   read  new  changed  gone  back
+Acme Robotics     greenhouse     2    0        0     0     0
+Globex Analytics  lever       not read: SourceRefusedError: the source asks for a login or forbids (403)
+                              not read for 2 runs in a row, last read on 2026-12-19 08:00 UTC
+Initech Cloud     ashby          2    0        0     0     0
+total                            4    0        0     0     0
+```
+
+- **One company does not stop the others.** A source that fails, or an answer the store does not
+  keep, is one line of the summary: the error by its name, and its reason. What is kept of that company
+  is not touched, and the run goes on.
+- **A run is kept.** The store has, for each run, its start and its end and, for each company, the
+  figures of the summary or the error and its reason.
+- **A source that fails is asked again at the next run.** Under a company that was not read, the
+  summary says for how many runs in a row it has not been, and when it last was: the runs the store
+  keeps are what counts.
+- **A board that shrinks is pointed at.** An answer that marks as gone five postings or more, and half
+  or more of those the source showed before, gets a `warning:` line under its company. The postings are
+  marked as gone all the same.
+- **Options.** `--company NAME` reads one company of the watchlist, `--source CONNECTOR` the companies
+  of one connector; both may be repeated.
+
+| Exit code | Means |
+| :---: | --- |
+| `0` | every company was read, and its postings kept |
+| `1` | at least one company was not read; the postings of the others are kept |
+| `2` | the run did not happen because it was asked wrong: a watchlist that is refused, printed with the line of each problem, an option that names nothing, no `HUSTLEOPS_DATABASE_URL` |
+| `3` | the database could not be used: it does not answer, its schema is behind (`hustleops migrate`), or it refused something during the run |
+
+The step itself is `hustleops.pipeline.collect.collect`: it is given the companies, a source for each
+connector they name, a store and a clock, and returns what it did with each company. It imports no
+adapter. The command line builds what it is given: one HTTP client for the whole run, a connector of
+[the registry](#the-connectors) for each connector of the watchlist, and the store on PostgreSQL. The
+tests give it a source and a store that answer from a script.
 
 ## 🤖 Agents
 
@@ -236,7 +283,9 @@ what each status means, and the error of the domain for everything that goes wro
 - **An answer is read strictly** ([ADR-0020](adr/0020-an-answer-with-one-unreadable-posting-is-refused-whole.md)).
   One posting that cannot be read refuses the answer, and the error names it: its position, its
   identifier, the key and the reason. A posting left out without a word would be taken for a job that
-  was closed. A key the source adds is ignored, and kept in `raw`.
+  was closed. A key the source adds is ignored, and kept in `raw`. An answer that gives one identifier
+  to two postings is refused the same way: the identifier is what makes a posting the same from one run
+  to the next.
 - **The text is the markup of the source.** A posting keeps the HTML the company wrote; turning it into
   plain words belongs to the step that reads it. Its content hash changes when that text does.
 - **The registry** ([ADR-0019](adr/0019-a-registry-of-connectors-checked-when-the-watchlist-is-read.md)).
@@ -326,12 +375,19 @@ class Store(Protocol):
     ) -> Figures: ...
 
     def keep_failure(
-        self, *, run: int, company: Company, error: SourceError, at: datetime
+        self,
+        *,
+        run: int,
+        company: Company,
+        error: SourceError | StoreError,
+        at: datetime,
     ) -> None: ...
 
     def finish_run(self, *, run: int, at: datetime) -> None: ...
 
     def kept(self, *, company: Company) -> Sequence[Kept]: ...
+
+    def streak(self, *, company: Company) -> Streak | None: ...
 ```
 
 `keep` is given one whole answer of a source, every posting it shows for a company, and says what the
@@ -349,10 +405,14 @@ and its settings) and the same identifier at that source.
 
 - The answer is kept whole or not at all, in one transaction, with its figures
   (`hustleops.domain.history.Figures`: `read`, `new`, `changed`, `gone`, `back`).
-- `keep_failure` keeps that a source did not answer for a company, with the name of the error and its
-  reason. What is kept of the postings does not change: none is gone because its source failed.
+- `keep_failure` keeps that a run has no postings for a company, with the name of the error and its
+  reason: the source did not answer, or the store itself did not keep the answer. What is kept of the
+  postings does not change: none is gone because its source failed.
 - `kept` returns every posting kept for a company, also those that are gone, each with its versions
   (`hustleops.domain.history.Kept`).
+- `streak` says for how many runs in a row a company has not been read, and when it last was
+  (`hustleops.domain.history.Streak`), from the runs that asked for it; it returns nothing for a company
+  whose last answer was kept, and for one no run asked for.
 - Every moment is given by whoever calls, with its time zone: the store has no clock of its own.
 - The store refuses with a `ValueError`, before it writes anything, an answer that names an identifier
   twice or holds the posting of another company or source.
@@ -524,6 +584,9 @@ Everything about the person is configuration, and none of it is in the repositor
 │   │       ├── schema.py                   the migrations: which are waiting, and how one is applied
 │   │       ├── store.py                    the adapter of the port
 │   │       └── migrations/                 the SQL files, numbered, that make the schema
+│   ├── pipeline/                           the steps of the pipeline, on the ports they are given
+│   │   └── collect.py                      a run of collection: each company read and kept, or the
+│   │                                       reason it was not
 │   ├── settings.py                         the tokens of the environment, and the two private files
 │   ├── cli.py                              the command line: its options, its commands, its
 │   │                                       entry point
@@ -545,8 +608,8 @@ Everything about the person is configuration, and none of it is in the repositor
 │   ├── database.py                         the PostgreSQL of the tests: where it is, and the databases
 │   │                                       they create and drop
 │   ├── fakes.py                            what the tests give in place of the world: a source and a
-│   │                                       network that answer from a script, a clock that does not
-│   │                                       wait, a store in memory
+│   │                                       network that answer from a script, a host per source, a
+│   │                                       clock that does not wait, a store in memory
 │   └── answers/                            the invented answers of the sources: a folder per connector,
 │                                           a file per case
 ├── conf/
@@ -582,9 +645,11 @@ the domain its typed objects, and holds the watchlist to the connectors of the p
 holds what speaks to the outside world: today the HTTP client, the connectors of three sources and the
 store on PostgreSQL, then the connectors of the other sources and an adapter for Claude, Telegram and
 Notion.
-The next layers arrive with the pipeline: the agents and their tools, and the steps of the pipeline.
+`pipeline/` holds the steps: today collection, which works through the two ports it is given and
+imports no adapter; `cli.py` builds the adapters and hands them over. The next layers arrive with the
+agents and their tools.
 The imports point inward: the domain imports nothing else of the package, a port only the domain, an
-adapter the two of them, and a test fails when one of them points outward.
+adapter and a step the two of them, and a test fails when one of them points outward.
 
 ## 🚦 Quality gates
 
@@ -595,7 +660,7 @@ the link check:
 
 | Area | Tools |
 | --- | --- |
-| Python | Ruff (lint and format) and ty (types), with the rules of the maintainer's uv template, kept whole: typed signatures everywhere; pytest on Python 3.12, 3.13 and 3.14, with branch coverage of `src/` and `tools/` in the summary of a run; pytest also reads the imports of the domain, of the ports and of the adapters: none points outward; a fixture refuses, for every test, to open a connection or to look up a name |
+| Python | Ruff (lint and format) and ty (types), with the rules of the maintainer's uv template, kept whole: typed signatures everywhere; pytest on Python 3.12, 3.13 and 3.14, with branch coverage of `src/` and `tools/` in the summary of a run; pytest also reads the imports of the domain, of the ports, of the adapters and of the pipeline: none points outward; a fixture refuses, for every test, to open a connection or to look up a name |
 | Database | the store is tested against a real PostgreSQL, the image of `compose.yaml` on a laptop and in CI, in databases the tests create and drop; the tests of the port also run on the store in memory the other tests use; pytest compares the image, the port and the address that `compose.yaml`, the workflow, the Makefile and `.env.example` name; check-jsonschema reads `compose.yaml` against the Compose specification |
 | Package | the wheel and the source archive are built on every pull request, and the wheel is installed alone and its command run: a file left out of the wheel fails there, not at a user's; pytest builds both from a folder that holds files git ignores, and fails when one of them is carried |
 | Markdown | markdownlint-cli2, pytest (links between the files of the repository, anchors as GitHub writes them, the index of the decision records), lychee (every address, on pull requests and weekly) |

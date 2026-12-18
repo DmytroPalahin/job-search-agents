@@ -116,6 +116,7 @@ person is committed, and none is pasted into an issue or a pull request.
 | The status of the answer, and the address it is expected at | the test that gives the answer to the client |
 | The script that answers in place of the network, and the clock that counts the waits | `Script`, `Clock` and `a_client` in `tests/fakes.py` |
 | A connector on that script, the company of the example it is asked for, and the body of a recorded answer | `a_connector`, `example_company` and `recorded` in `tests/fakes.py` |
+| Several sources at once, each host answering from a script of its own | `Hosts` in `tests/fakes.py` |
 | What every connector owes the port, checked for each one of the registry | `tests/test_connectors.py` |
 | Which key of a source becomes which field | `tests/test_<connector>.py` |
 
@@ -160,7 +161,9 @@ make db-stop                                     # stop it; `docker compose down
 | --- | --- |
 | What every store owes the port, checked on PostgreSQL and on the store in memory | `tests/test_store.py` |
 | What is particular to PostgreSQL: the address, the migrations, what the tables hold | `tests/test_postgres.py` |
-| The store in memory a test of a command uses in place of a database | `MemoryStore` in `tests/fakes.py` |
+| The store in memory a test of a step uses in place of a database | `MemoryStore` in `tests/fakes.py` |
+| What a run does with a source or a store that fails, on a source and a store that answer from a script | `tests/test_collect.py` |
+| `hustleops collect` on the example watchlist: the invented answers in place of the network, a database of the tests, and what README.md shows it printing | `tests/test_cli_collect.py` |
 | The fixtures: a database with nothing in it, one at the schema of the package, the store on it | `empty_database`, `migrated_database` and `postgres_store` in `tests/conftest.py` |
 | Where the server of the tests is, and the databases they create and drop | `tests/database.py` |
 | That `compose.yaml`, the workflow, the Makefile and `.env.example` name the same database | `tests/test_database.py` |

@@ -446,6 +446,23 @@ def test_a_field_the_domain_refuses_refuses_the_answer(
 
 
 @pytest.mark.parametrize(argnames="name", argvalues=NAMES)
+def test_an_answer_that_gives_one_identifier_to_two_postings_is_refused_whole(
+    name: str,
+) -> None:
+    """A posting is known from one run to the next by its identifier: nobody can
+    say which of the two is that posting (ADR-0020).
+    """
+    answer, shown = usual(name=name)
+    shown.append(shown[0] | {TITLE[name]: "The Same Identifier, Another Posting"})
+    connector, _, _ = a_connector(name, Reply(body=body_of(answer=answer)))
+    with pytest.raises(UnexpectedAnswerError) as raised:
+        connector.postings(company=example_company(connector=name))
+    assert raised.value.reason == (
+        f"postings 1 and {len(shown)} have the same identifier ({shown[0]['id']})"
+    )
+
+
+@pytest.mark.parametrize(argnames="name", argvalues=NAMES)
 def test_every_refusal_of_a_posting_is_counted_in_the_reason(name: str) -> None:
     answer, shown = usual(name=name)
     del shown[0][TITLE[name]]

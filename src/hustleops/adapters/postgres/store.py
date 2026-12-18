@@ -19,6 +19,7 @@ from hustleops.domain.errors import SourceError, StoreError
 from hustleops.domain.history import (
     Figures,
     Kept,
+    Streak,
     Version,
     aware,
     refuse_what_cannot_be_kept,
@@ -135,7 +136,12 @@ class PostgresStore:
         return figures
 
     def keep_failure(
-        self, *, run: int, company: Company, error: SourceError, at: datetime
+        self,
+        *,
+        run: int,
+        company: Company,
+        error: SourceError | StoreError,
+        at: datetime,
     ) -> None:
         aware(at=at)
         try:
@@ -154,6 +160,40 @@ class PostgresStore:
                     f"the failure of {company.name} was not kept: {said(error=refused)}"
                 )
             ) from refused
+
+    def streak(self, *, company: Company) -> Streak | None:
+        try:
+            rows: list[tuple[Any, ...]] = self.connection.execute(
+                """
+                SELECT
+                    (
+                        SELECT count(*) FROM run_source AS failed
+                        WHERE failed.source_id = source.id
+                            AND failed.error IS NOT NULL
+                            AND failed.run_id > coalesce(answered.run_id, 0)
+                    ),
+                    answered.at
+                FROM company
+                JOIN source ON source.company_id = company.id
+                LEFT JOIN LATERAL (
+                    SELECT run_id, at FROM run_source
+                    WHERE source_id = source.id AND error IS NULL
+                    ORDER BY run_id DESC
+                    LIMIT 1
+                ) AS answered ON true
+                WHERE company.name = %s
+                    AND source.connector = %s
+                    AND source.settings = %s
+                """,
+                (company.name, company.connector, Jsonb(dict(company.settings))),
+            ).fetchall()
+        except psycopg.Error as error:
+            raise StoreError(
+                reason=f"the runs of {company.name} were not read: {said(error=error)}"
+            ) from error
+        if not rows or not rows[0][0]:
+            return None
+        return Streak(runs=rows[0][0], last_read_at=rows[0][1])
 
     def kept(self, *, company: Company) -> Sequence[Kept]:
         try:

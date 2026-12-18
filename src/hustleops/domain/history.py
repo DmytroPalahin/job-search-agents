@@ -33,6 +33,13 @@ class Figures(Value):
     # those of the answer that were marked as gone, and are no longer
     back: NonNegativeInt
 
+    @property
+    def shown_before(self) -> int:
+        """The postings the source showed before this answer: those of the answer
+        that were already there, and those the answer no longer has.
+        """
+        return self.read - self.new - self.back + self.gone
+
 
 class Version(Value):
     """One content of a posting, and how long it was the one the source showed."""
@@ -63,6 +70,18 @@ class Kept(Value):
     def current(self) -> Posting:
         """The posting as it was last read with a new content."""
         return self.versions[-1].posting
+
+
+class Streak(Value):
+    """For how long a company has not been read: what the runs remember of a source
+    that fails again and again.
+    """
+
+    # the runs in a row that asked for the company and kept a failure in place of
+    # its postings, up to the last one
+    runs: PositiveInt
+    # the moment of the last answer that was kept; None when there never was one
+    last_read_at: AwareDatetime | None = None
 
 
 def refuse_what_cannot_be_kept(

@@ -102,10 +102,10 @@ The rules the design follows:
 ## 🚧 Status and roadmap
 
 > [!NOTE]
-> The project is at its beginning. The package installs and prints its version, holds the
-> connectors of Greenhouse, Lever and Ashby, and a store that keeps the postings and their history in
-> PostgreSQL; no command collects yet. The pipeline above is the design the roadmap builds, one
-> milestone at a time.
+> The project is at its beginning. Its first step works: `hustleops collect` reads the companies of
+> a watchlist at Greenhouse, Lever and Ashby, and keeps their postings and their history in
+> PostgreSQL. The rest of the pipeline above is the design the roadmap builds, one milestone at a
+> time.
 
 | # | Milestone | What it brings | State |
 | :---: | --- | --- | --- |
@@ -147,6 +147,47 @@ applied 0001_companies_postings_and_runs
 the schema is up to date: 1 of 1 migrations, 1 applied now
 ```
 
+### Collect
+
+Once the watchlist names the companies to follow and `.env` the database
+([Configuration](#-configuration)), `hustleops collect` reads each company at its source and keeps its
+postings. It prints one line per company: the postings it read, and how many of them are new, changed,
+gone and back since the run before. Here, the first run of a watchlist of three companies:
+
+```console
+$ uv run --env-file .env hustleops collect
+run 1, started 2026-12-18 08:00 UTC: 3 of 3 companies read
+
+company           connector   read  new  changed  gone  back
+Acme Robotics     greenhouse     2    2        0     0     0
+Globex Analytics  lever          2    2        0     0     0
+Initech Cloud     ashby          2    2        0     0     0
+total                            6    6        0     0     0
+```
+
+A company that cannot be read does not stop the others. It is reported with the name of the error and
+its reason, and with how long it has lasted; what was kept of it is not touched:
+
+```console
+$ uv run --env-file .env hustleops collect
+run 4, started 2026-12-21 08:00 UTC: 2 of 3 companies read
+
+company           connector   read  new  changed  gone  back
+Acme Robotics     greenhouse     2    0        0     0     0
+Globex Analytics  lever       not read: SourceRefusedError: the source asks for a login or forbids (403)
+                              not read for 2 runs in a row, last read on 2026-12-19 08:00 UTC
+Initech Cloud     ashby          2    0        0     0     0
+total                            4    0        0     0     0
+```
+
+- `--company NAME` reads one company of the watchlist, `--source CONNECTOR` the companies of one
+  connector; both may be repeated.
+- The exit code says how far the run went: `0` every company was read; `1` at least one was not, and
+  the postings of the others are kept; `2` the run was asked wrong (a watchlist that is refused, an
+  option that names nothing, no address of a database); `3` the database could not be used.
+- A board that loses five postings or more at once, and half of what it showed, gets a `warning:` line:
+  a source that changed can look like this. The run itself is kept in the database, with these figures.
+
 The package is not on PyPI yet: it will be from the first release that collects postings.
 
 ## 🔐 Configuration
@@ -175,7 +216,8 @@ cp .env.example .env                             # then give a token its value: 
   gives it its environment.
 - `HUSTLEOPS_DATABASE_URL` is the address of the database, written
   `postgresql://<user>:<password>@<host>:<port>/<database>`; no message shows its password.
-- No command reads the two files yet: the first one is `hustleops collect`, with the milestone it closes.
+- `hustleops collect` reads the watchlist. The profile is read by the step that matches, which is to
+  come.
 
 ## 📁 Repository
 

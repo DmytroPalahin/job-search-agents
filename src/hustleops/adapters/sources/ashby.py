@@ -78,4 +78,4 @@ class Ashby(Connector):
                         raw=raw,
                     )
                 )
-        return postings
+        return reading.whole(postings=postings)

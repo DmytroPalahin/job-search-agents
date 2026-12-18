@@ -3,7 +3,8 @@
 The imports point inward (ADR-0012). The domain imports nothing else of the package,
 and a port only the domain: what a posting is must not depend on how one source, one
 store or one model is spoken to. An adapter may import both, and no module at the root
-of the package. Nothing but this test would notice an import that goes the other way,
+of the package. A step of the pipeline may import both too, and no adapter: it works
+through the ports it is given. Nothing but this test would notice an import that goes the other way,
 since the code would run all the same.
 """
 
@@ -20,6 +21,7 @@ MAY_IMPORT: dict[str, set[str]] = {
     "domain": {"domain"},
     "ports": {"domain", "ports"},
     "adapters": {"domain", "ports", "adapters"},
+    "pipeline": {"domain", "ports", "pipeline"},
 }
 MODULES: list[Path] = sorted(
     module for layer in MAY_IMPORT for module in (PACKAGE / layer).rglob(pattern="*.py")

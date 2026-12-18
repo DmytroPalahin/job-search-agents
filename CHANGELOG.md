@@ -50,7 +50,7 @@ configuration may change in a **minor** version; a **patch** version fixes a bug
   company Lever hosts in Europe. A connector the package does not have, or a setting it does not ask
   for, is refused when the watchlist is read, with its line. An answer with a posting that cannot be
   read is refused whole, and a source that does not answer has an error of its own,
-  `SourceUnavailableError`. No command runs the connectors yet.
+  `SourceUnavailableError`.
 - The store: the postings are kept in PostgreSQL, through a port, `Store`, and its adapter on psycopg,
   in plain SQL. A posting collected twice is kept once; one whose content changed gets a new version
   and keeps the others; one its source no longer returns is marked as gone, and no longer is when it
@@ -60,6 +60,16 @@ configuration may change in a **minor** version; a **patch** version fixes a bug
   are SQL files of the package, applied in order, each one once. `make db` starts a PostgreSQL 18 with
   Docker Compose and migrates it; `make db-stop` stops it. The tests of the store run against a real
   PostgreSQL, on a laptop and in CI, in databases they create and drop.
+- `hustleops collect`, the first step of the pipeline: it reads each company of the watchlist at its
+  source, keeps its postings in the database and prints one line per company, with the postings read
+  and those that are new, changed, gone and back. A company that cannot be read does not stop the
+  others: it is reported with the name of the error and its reason, with the number of runs in a row it
+  has not been read and the moment it last was. `--company` and `--source` read a part of the
+  watchlist. The exit code is `0` when every company was read, `1` when one was not, `2` when the run
+  was asked wrong and `3` when the database could not be used. A board that loses half of its postings
+  at once is pointed at with a warning.
+- An answer that gives one identifier to two postings is refused whole, as an answer with a posting
+  that cannot be read is.
 
 ### Fixed
 

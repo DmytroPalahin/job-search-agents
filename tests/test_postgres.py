@@ -368,6 +368,8 @@ def test_a_store_that_was_closed_fails_as_a_store(
         )
     with pytest.raises(expected_exception=StoreError):
         postgres_store.kept(company=ACME)
+    with pytest.raises(expected_exception=StoreError):
+        postgres_store.streak(company=ACME)
 
 
 # what the tables hold
