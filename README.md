@@ -26,10 +26,11 @@
 2. [How it works](#-how-it-works)
 3. [Status and roadmap](#-status-and-roadmap)
 4. [Quick start](#-quick-start)
-5. [Repository](#-repository)
-6. [Documents](#-documents)
-7. [The name](#-the-name)
-8. [License](#-license)
+5. [Configuration](#-configuration)
+6. [Repository](#-repository)
+7. [Documents](#-documents)
+8. [The name](#-the-name)
+9. [License](#-license)
 
 ## 🎯 Why
 
@@ -134,11 +135,35 @@ make check                                       # what CI runs: the hooks, the 
 
 The package is not on PyPI yet: it will be from the first release that collects postings.
 
+## 🔐 Configuration
+
+What the agents know about the person they work for is configuration, and none of it is in the
+repository, which shows an invented example of each file:
+
+| What | Where | The repository shows |
+| --- | --- | --- |
+| The watchlist: the companies to watch | `conf/local/watchlist.toml` | [`conf/example/watchlist.toml`](conf/example/watchlist.toml) |
+| The profile: what is wanted, what is refused, the experience | `conf/local/profile.toml` | [`conf/example/profile.toml`](conf/example/profile.toml) |
+| The tokens: the model provider, the bot, the tracker, the database | the environment | [`.env.example`](.env.example): the names of the variables |
+
+```bash
+cp conf/example/*.toml conf/local/               # then write yours: git leaves conf/local/ out
+cp .env.example .env                             # then give a token its value: git leaves .env out
+```
+
+- A file that does not fit is refused with the line and the reason, for every mistake at once:
+  `conf/local/watchlist.toml:9: conector: this key is not known here`.
+- `HUSTLEOPS_CONFIG_DIR` names another folder than `conf/local` for the two files.
+- A token is never printed, and the package reads no `.env` by itself: `uv run --env-file .env hustleops`
+  gives it its environment.
+- No command reads these files yet: the first one is `hustleops collect`, with the milestone it closes.
+
 ## 📁 Repository
 
 ```text
 .
 ├── src/hustleops/     the package, and its command line
+├── conf/              an invented watchlist and profile; yours go in conf/local/, which git leaves out
 ├── tools/             the checks the repository wrote for itself: changelog, commit messages
 ├── tests/             the tests of the package, the tools, the workflows, the rules and the documents
 ├── docs/              the architecture, and one record per decision
