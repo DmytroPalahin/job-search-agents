@@ -22,5 +22,10 @@ configuration may change in a **minor** version; a **patch** version fixes a bug
   package on every pull request; **Release** publishes a tag `vX.Y.Z` as a GitHub release, with the
   wheel, the source archive and their provenance attestation; **Links** requests every link once a week.
   Dependabot proposes the new versions of the actions, of the Python packages and of the hooks.
+- The issue forms (a bug, a feature, a job source, the tooling), each with its **Problem**, a
+  **Proposal** and what is **Done when** it is closed, and the pull request template.
+- The rules of the repository as files: `main` changes only through a pull request with signed commits
+  and a green **CI** check, and a tag `v*` is never moved or deleted. `make github-settings` and
+  `make rulesets` send the settings and the rulesets to GitHub, `make rulesets-check` compares them.
 
 [Unreleased]: https://github.com/DmytroPalahin/job-search-agents/commits/main

@@ -28,6 +28,7 @@ CALLERS: list[Path] = sorted(
         *ROOT.glob(pattern="*.md"),
         *ROOT.glob(pattern="docs/**/*.md"),
         *ROOT.glob(pattern=".github/*.md"),
+        *ROOT.glob(pattern=".github/ISSUE_TEMPLATE/*.yml"),
         *ROOT.glob(pattern=".github/workflows/*.yml"),
         ROOT / ".pre-commit-config.yaml",
     ]
@@ -55,6 +56,7 @@ def phony() -> set[str]:
 
 def test_the_targets_are_read() -> None:
     assert {"help", "setup", "check", "build", "release-check"} <= set(targets())
+    assert {"github-settings", "rulesets", "rulesets-check"} <= set(targets())
 
 
 def test_every_target_has_a_line_of_help() -> None:
