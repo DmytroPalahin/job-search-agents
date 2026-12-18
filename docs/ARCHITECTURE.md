@@ -6,9 +6,9 @@ a choice, the [decision records](adr/README.md).
 
 > [!NOTE]
 > The repository holds the foundations today (the package with its command line, the checks, CI/CD and
-> the rules) and the first types of the pipeline: a posting and the port of a source. The sections
-> marked **planned** describe the design the [roadmap](../README.md#-status-and-roadmap) builds; each
-> one is rewritten with the pull request that makes it real.
+> the rules), the first types of the pipeline (a posting and the port of a source) and the settings.
+> The sections marked **planned** describe the design the [roadmap](../README.md#-status-and-roadmap)
+> builds; each one is rewritten with the pull request that makes it real.
 
 | Section | State |
 | --- | --- |
@@ -17,7 +17,7 @@ a choice, the [decision records](adr/README.md).
 | [Sources](#-sources): [the posting](#the-posting), [the port](#the-port), [the errors](#the-errors) | in place |
 | [Sources](#-sources): [the connectors](#the-connectors) | planned |
 | [Evaluation and cost](#-evaluation-and-cost), [Delivery](#-delivery), [Deployment](#-deployment) | planned |
-| [Repository layout](#-repository-layout), [Quality gates](#-quality-gates), [CI/CD](#-cicd), [Versioning and releases](#-versioning-and-releases) | in place |
+| [Configuration and secrets](#-configuration-and-secrets), [Repository layout](#-repository-layout), [Quality gates](#-quality-gates), [CI/CD](#-cicd), [Versioning and releases](#-versioning-and-releases) | in place |
 
 ## 🎯 Goals and non-goals
 
@@ -193,7 +193,8 @@ reason.
 | 5 | Job alerts received by email | the messages of a mailbox | no |
 
 A connector is a small class that implements the port for one kind of source. The settings of every
-company form the watchlist, a private file; the repository holds an example of it.
+company form the watchlist, a [private file](#-configuration-and-secrets); the repository holds an
+example of it.
 
 ## 💾 Data
 
@@ -252,15 +253,45 @@ the application, PostgreSQL and a scheduler.
 
 ## 🔐 Configuration and secrets
 
-**Planned.** Everything about the person is configuration, and none of it is in the repository:
+Everything about the person is configuration, and none of it is in the repository
+([ADR-0015](adr/0015-private-files-in-toml-in-conf-local.md)):
 
 | What | Where | In the repository |
 | --- | --- | --- |
-| The profile: what is wanted, what is refused, the experience | a private file | an invented example |
-| The watchlist: the companies and their connectors | a private file | an invented example |
-| The tokens: the model provider, the bot, the tracker, the database | the environment | the names of the variables |
+| The watchlist: the companies and their connectors | `conf/local/watchlist.toml` | an invented example, [`conf/example/watchlist.toml`](../conf/example/watchlist.toml) |
+| The profile: what is wanted, what is refused, the experience | `conf/local/profile.toml` | an invented example, [`conf/example/profile.toml`](../conf/example/profile.toml) |
+| The tokens: the model provider, the bot, the tracker, the database | the environment | the names of the variables, [`.env.example`](../.env.example) |
 
-`.gitignore` already leaves out the `local` folders of `conf/` and its files named as credentials.
+`hustleops.settings` reads them: `read_settings()` the environment, then `settings.watchlist()` and
+`settings.profile()` the two files, each into a typed object of the domain (`Watchlist`, `Profile`).
+
+- **The folder.** `conf/local/` is looked for from the folder a command is run in; the variable
+  `HUSTLEOPS_CONFIG_DIR` names another one. `.gitignore` leaves `conf/local/` and `.env` out, and a test
+  asks git whether it still does.
+- **A refusal.** A file that does not fit is refused whole, with one line per problem: the file, the
+  line, the key and the reason.
+
+  ```text
+  conf/local/watchlist.toml:7: connector: this key is missing
+  conf/local/watchlist.toml:9: conector: this key is not known here
+  ```
+
+- **The examples.** A test reads them with the functions that read a private file: an example that no
+  longer fits fails the suite. What they name at a source is invented, so that an example copied and run
+  as it is asks for no real company.
+- **The profile** is plain words today: what is wanted, what is refused, and the experience. Its typed
+  fields, those a rule settles without a model, arrive with the step that matches.
+- **The tokens.** Each is optional until a step needs it, and none is ever printed: a token shows as
+  stars in a message, a log or a traceback. The package reads no `.env` file by itself:
+  `uv run --env-file .env`, or Docker Compose, gives it its environment.
+
+| Variable | Holds |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | the key of the Claude API, under the name its SDK reads |
+| `HUSTLEOPS_TELEGRAM_TOKEN` | the token of the Telegram bot |
+| `HUSTLEOPS_NOTION_TOKEN` | the token of the Notion integration that reads and writes the tracker |
+| `HUSTLEOPS_DATABASE_URL` | the address of PostgreSQL, which carries a password |
+| `HUSTLEOPS_CONFIG_DIR` | the folder of the two private files, when it is not `conf/local` |
 
 ## 📁 Repository layout
 
@@ -270,10 +301,12 @@ the application, PostgreSQL and a scheduler.
 │   ├── domain/                             the typed objects and their rules: no input, no output
 │   │   ├── value.py                        what every typed object shares, and the kinds of field
 │   │   ├── posting.py                      a posting as collected, and its content hash
-│   │   ├── watchlist.py                    a company to watch: its connector and its settings
+│   │   ├── watchlist.py                    the companies to watch: their connectors and settings
+│   │   ├── profile.py                      what one person wants, refuses, and has done
 │   │   └── errors.py                       the errors of a source, each with a name
 │   ├── ports/                              what the domain asks of the outside world
 │   │   └── source.py                       the port a connector implements
+│   ├── settings.py                         the tokens of the environment, and the two private files
 │   ├── cli.py                              the command line: its options, its entry point
 │   ├── __main__.py                         python -m hustleops
 │   ├── __init__.py                         the version, read from the installed package
@@ -285,10 +318,13 @@ the application, PostgreSQL and a scheduler.
 │   ├── slug.py                             GitHub-compatible heading anchors
 │   ├── social.py                           the social preview: a screenshot of its page per theme
 │   └── chrome.py                           the browser that draws it
-├── tests/                                  pytest suite: the package and its layers, the tools, the
-│   │                                       Makefile, the hooks, the workflows, the rulesets, the
-│   │                                       templates, the documents, the social preview
+├── tests/                                  pytest suite: the package, its layers and its examples, the
+│   │                                       tools, the Makefile, the hooks, the workflows, the rulesets,
+│   │                                       the templates, the documents, the social preview
 │   └── fakes.py                            what the tests give a port: a source that answers from a script
+├── conf/
+│   ├── example/                            an invented watchlist and profile: what a private file looks like
+│   └── local/                              the private files of whoever runs the agents: git leaves them out
 ├── docs/
 │   ├── ARCHITECTURE.md                     this document
 │   └── adr/                                the decisions, one record each, and their index
@@ -303,6 +339,7 @@ the application, PostgreSQL and a scheduler.
 ├── LICENSE                                 Apache-2.0
 ├── pyproject.toml, uv.lock                 the package and its tools, locked with uv; Ruff, ty and pytest settings
 ├── .python-version                         the Python of the environment: Python 3.14
+├── .env.example                            the names of the variables the tokens are read from
 ├── .gitignore, .gitattributes              what git leaves out, and how it treats each kind of file
 ├── .editorconfig                           how an editor writes each kind of file
 ├── .pre-commit-config.yaml                 every linter, run locally and in CI
@@ -312,10 +349,11 @@ the application, PostgreSQL and a scheduler.
 The package is laid out in layers, with the domain in the middle and the outside world at the edges
 ([ADR-0012](adr/0012-a-package-in-layers.md)). `domain/` holds typed objects and rules that do no input
 or output; `ports/` says what the domain asks of a source, and later of a model, a store, a notifier and
-a tracker. The next layers arrive with the pipeline: adapters that speak to each kind of source, to
-Claude, PostgreSQL, Telegram and Notion; the agents and their tools; the steps of the pipeline. The
-imports point inward: the domain imports nothing else of the package, a port only the domain, and a test
-fails when one of them points outward.
+a tracker. `settings.py` stands at the edge: it reads the environment and the private files, and hands
+the domain its typed objects. The next layers arrive with the pipeline: adapters that speak to each kind
+of source, to Claude, PostgreSQL, Telegram and Notion; the agents and their tools; the steps of the
+pipeline. The imports point inward: the domain imports nothing else of the package, a port only the
+domain, and a test fails when one of them points outward.
 
 ## 🚦 Quality gates
 
@@ -332,6 +370,7 @@ the link check:
 | Social preview | pytest reads the committed images (size, weight) and their page: its texts are those of the README, a colour is written in a palette only, each text has a contrast of 4.5:1 or more in both themes |
 | Editor | `.editorconfig`, the maintainer's template with a section for this repository: encoding, line endings and indentation of each kind of file |
 | Workflows | actionlint (with shellcheck on the `run` steps), zizmor, check-jsonschema (workflows, Dependabot, issue forms); pytest reads what no run of CI reaches: the rulesets, the pins of the actions, the path of a release |
+| Configuration | pytest reads the examples of `conf/example/` with the functions that read a private file, compares `.env.example` with the variables the settings read, and asks git whether `conf/local/` and `.env` are left out |
 | Repository | a file over 1 MB among the tracked files, merge conflicts, private keys and tokens (gitleaks), line endings, trailing whitespace |
 | History | `CHANGELOG.md` format; commit messages (Conventional Commits, optional leading emoji), by a hook on each commit and by CI on the commits of a pull request; the version of `pyproject.toml` is the newest release of `CHANGELOG.md` |
 

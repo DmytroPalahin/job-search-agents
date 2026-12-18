@@ -1,0 +1,24 @@
+# The watchlist: the companies whose postings are collected.
+#
+# This one is invented. Copy it to conf/local/watchlist.toml, which git leaves out, and
+# write yours there: one [[companies]] table per company.
+#
+#   name        the company, as you name it: its postings carry this name, so it is
+#               written once in the file
+#   connector   the kind of source that publishes its postings
+#   settings    what the connector needs to find the company at that source
+
+[[companies]]
+name = "Acme Robotics"
+connector = "greenhouse"
+settings = { board = "acme-robotics-example" }
+
+[[companies]]
+name = "Globex Analytics"
+connector = "lever"
+settings = { site = "globex-analytics-example" }
+
+[[companies]]
+name = "Initech Cloud"
+connector = "ashby"
+settings = { board = "initech-cloud-example" }
