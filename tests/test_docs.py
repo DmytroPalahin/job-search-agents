@@ -97,6 +97,7 @@ def target(link: str, source: Path) -> tuple[Path, str] | None:
 def test_the_documents_are_found() -> None:
     names: set[str] = {doc.relative_to(ROOT).as_posix() for doc in DOCS}
     assert {"README.md", "CHANGELOG.md"} <= names
+    assert ".github/PULL_REQUEST_TEMPLATE.md" in names
 
 
 def test_an_anchor_is_the_one_github_writes(tmp_path: Path) -> None:
