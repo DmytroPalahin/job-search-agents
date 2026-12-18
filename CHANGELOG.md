@@ -27,5 +27,8 @@ configuration may change in a **minor** version; a **patch** version fixes a bug
 - The rules of the repository as files: `main` changes only through a pull request with signed commits
   and a green **CI** check, and a tag `v*` is never moved or deleted. `make github-settings` and
   `make rulesets` send the settings and the rulesets to GitHub, `make rulesets-check` compares them.
+- The documents: a README with the design and the roadmap, `CONTRIBUTING.md` as the manual of the
+  repository, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `docs/ARCHITECTURE.md`, and one record per decision
+  in `docs/adr/`.
 
 [Unreleased]: https://github.com/DmytroPalahin/job-search-agents/commits/main

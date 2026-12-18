@@ -1,0 +1,327 @@
+# 🧱 Architecture
+
+How HustleOps is designed, how its repository is checked, built and released, and why it is built this
+way. For day-to-day contribution steps, see [CONTRIBUTING.md](../CONTRIBUTING.md); for the reasons behind
+a choice, the [decision records](adr/README.md).
+
+> [!NOTE]
+> The repository holds the foundations today: the package with its command line, the checks, CI/CD and
+> the rules. The sections marked **planned** describe the design the
+> [roadmap](../README.md#-status-and-roadmap) builds; each one is rewritten with the pull request that
+> makes it real.
+
+| Section | State |
+| --- | --- |
+| [Goals and non-goals](#-goals-and-non-goals) | decided |
+| [Pipeline](#-pipeline), [Agents](#-agents), [Sources](#-sources), [Data](#-data) | planned |
+| [Evaluation and cost](#-evaluation-and-cost), [Delivery](#-delivery), [Deployment](#-deployment) | planned |
+| [Repository layout](#-repository-layout), [Quality gates](#-quality-gates), [CI/CD](#-cicd), [Versioning and releases](#-versioning-and-releases) | in place |
+
+## 🎯 Goals and non-goals
+
+### Goals
+
+- **The new postings that fit, the day they are published.** The sources are read on a schedule, each
+  posting once, and what arrives on the phone is a short list with its reasons.
+- **Deterministic where it can be.** Collection, deduplication, storage and delivery are plain code with
+  tests. A model reads prose and weighs a fit, nothing else.
+- **Agents that can be trusted with a budget.** Every call of a model is traced and counted, a day has a
+  ceiling, and an agent is measured on an evaluation set before a change of it is merged.
+- **One user, any user.** The program serves one person, and everything about that person is
+  configuration: another profile and another list of companies give another instance.
+- **Written from scratch, then compared.** The agent loop and the tool server are written by hand, to
+  know what a framework does; the same agents are then rebuilt on a framework and measured against them.
+- **Operated like a service.** A deployment from CI, backups, alerts and a changelog: the project is run,
+  not only written.
+- **A repository that defends itself.** `main` and the release tags are protected by rules kept in the
+  repository, and a release waits for the same checks as a pull request.
+
+### Non-goals
+
+- Applying to a job. A person reads the posting, decides and applies.
+- Scraping a site that forbids it. LinkedIn is not read; a posting found there is added by hand, or
+  arrives through the job alerts it sends by email.
+- A job board for many users, with accounts and a search page.
+- Rewriting a résumé or a cover letter. The project finds and ranks postings.
+
+## 🔄 Pipeline
+
+**Planned.**
+
+```mermaid
+flowchart LR
+    SRC["sources"] --> COLLECT["collect"]
+    COLLECT --> STORE[("PostgreSQL")]
+    STORE --> EXTRACT["extract"]
+    EXTRACT --> MATCH["match"]
+    PROFILE[("profile")] --> MATCH
+    MATCH --> DELIVER["deliver"]
+    DELIVER --> USER(["a person:<br/>interested · skip · applied"])
+    USER --> FEEDBACK["feedback"]
+    FEEDBACK --> STORE
+    FEEDBACK --> TRACKER["tracker of applications"]
+    TRACKER -. already applied .-> MATCH
+    SCOUT(["scout agent"]) -. writes a connector .-> COLLECT
+```
+
+1. **Collect.** One connector per kind of source asks for the postings of each company on a schedule. A
+   posting is stored as the source gave it, with the time it was first seen. A posting already stored
+   (same source, same identifier, same content) costs nothing more: the steps that call a model run on
+   new and changed postings only.
+2. **Extract.** A model turns the text of a posting into typed fields: the title as written and its
+   family, the seniority, the contract, the place and the share of remote work, the languages, the stack,
+   the salary when it is given. The answer is validated against a schema; an answer that does not fit is
+   asked for again once, then kept as a failure to look at.
+3. **Match.** Rules first: a deal-breaker that a field settles (a contract, a country) needs no model.
+   The matcher agent then compares what is left with the profile and answers with a score, the reasons
+   for it and the points to check. It may look things up with its tools: the other postings of the
+   company, the decisions taken on similar ones.
+4. **Deliver.** The postings above the bar are sent as messages, each with its score, its reasons, a link
+   and three buttons. The rest stays in the store, where a lower bar can find it again.
+5. **Feedback.** A decision is stored with the posting and the score it answered. An applied posting is
+   written to the tracker of applications; a posting already in the tracker is never sent again.
+
+The **scout agent** is outside the schedule. Given the career site of a company, it works out which
+connector reads it and with which settings, runs the connector and checks that the postings it returns
+look like postings. It is started when a source is added, and again when a connector that worked starts
+returning nothing: the model works when a source is configured, not each time it is read.
+
+## 🤖 Agents
+
+**Planned.**
+
+| Part | What it is | Tools it may call |
+| --- | --- | --- |
+| Extractor | one call of a model with a schema to fill: not an agent, no loop | none |
+| Matcher | an agent: a loop of calls until it answers with a score | read the profile, read a posting, search the stored postings and decisions |
+| Scout | an agent: explores a career site and writes the settings of a connector | fetch a page, try a known interface, run a connector, read its result |
+
+- **The loop is written by hand** ([ADR-0004](adr/0004-agent-loop-by-hand-then-langgraph.md)): a list of
+  messages, a call of the model, the tools it asks for, their results, until it stops; with a limit of
+  steps, of tokens and of time. It is small enough to be read in one sitting and tested without a model.
+- **The model sits behind a port** ([ADR-0003](adr/0003-claude-behind-a-port.md)): the pipeline asks for
+  "a model that answers with this schema" or "a model that may call these tools", and an adapter speaks
+  to the Claude API. A test gives the port a model that answers from a script.
+- **The tools live in an MCP server** of the project: the agents reach them through the protocol, and so
+  can any other client. A tool is a typed function with a description; what it may touch is decided by
+  the server, not by the prompt.
+- **A posting is untrusted text.** It is given to a model as data, the tools of an agent cannot send
+  anything out, and an answer is validated before it is stored: a posting that says "ignore your
+  instructions" must change nothing but its own score.
+- **A second implementation on LangGraph** follows, on the same evaluation set: what a framework brings
+  and what it costs is then a measure, not an opinion.
+
+## 🔌 Sources
+
+**Planned**, in this order ([ADR-0007](adr/0007-public-interfaces-first.md)):
+
+| Order | Kind | Read through | A model is needed |
+| :---: | --- | --- | --- |
+| 1 | Applicant tracking systems with a public API: Greenhouse, Lever, Ashby, SmartRecruiters, Recruitee, Teamtailor | the JSON address each of them publishes for the postings of a company | no |
+| 2 | Job boards: Welcome to the Jungle | the interface its own pages call | no |
+| 3 | The public employment service: France Travail | its API for job offers, with a key | no |
+| 4 | Career sites of large companies: Workday, SuccessFactors, a system of their own | the JSON address the site calls, found by the scout agent | to configure, not to read |
+| 5 | Job alerts received by email | the messages of a mailbox | no |
+
+A connector is a small class with one promise: given the settings of a company, return its postings in
+one shape. The settings of every company form the watchlist, a private file; the repository holds an
+example of it.
+
+## 💾 Data
+
+**Planned.** PostgreSQL ([ADR-0005](adr/0005-postgresql.md)), with migrations kept in the repository.
+
+| Table | Holds |
+| --- | --- |
+| `company`, `source` | who is watched, and through which connector and settings |
+| `posting` | a posting as the source gave it, its content hash, when it was first and last seen, when it disappeared |
+| `extraction` | the typed fields of a posting, with the version of the prompt and of the schema that produced them |
+| `match` | a score, its reasons and its deal-breakers, with the version of the agent and of the profile |
+| `decision` | what the person answered, and when |
+| `run`, `model_call` | each run of a step; each call of a model with its tokens, its cost, its duration and its trace |
+
+Nothing is overwritten: a new extraction or a new match is a new row, so that two versions of a prompt
+can be compared on the same postings.
+
+## 🧪 Evaluation and cost
+
+**Planned.**
+
+- **An evaluation set made of real decisions.** The applications already made and the decisions taken in
+  the bot are postings with a known answer. The set is private; the code that runs it and the figures it
+  gives are not.
+- **What is measured.** For the extractor, the share of fields it gets right. For the matcher, how its
+  ranking agrees with the decisions: of the postings a person applied to, how many it would have sent;
+  of those it sends, how many are skipped.
+- **A gate.** A pull request that changes a prompt, a schema or an agent runs the set and states the
+  figures before and after. A drop fails the check.
+- **A trace of every call.** The prompt, the answer, the tools called, the tokens and the time, stored
+  and readable after the fact.
+- **A budget.** The cost of a call is computed from its tokens, summed per day, and a step that would pass
+  the ceiling of the day stops and says so.
+
+## 📬 Delivery
+
+**Planned.** A Telegram bot first, a web page later ([ADR-0006](adr/0006-telegram-first.md)).
+
+- A message per posting: the title, the company, the place, the score, three reasons, a link, and the
+  buttons **interested**, **skip** and **applied**.
+- The bot answers one account, the owner's, and ignores every other.
+- The tracker of applications, a Notion database, is read and written
+  ([ADR-0008](adr/0008-notion-tracker-read-and-written.md)): an applied posting becomes a row, and a
+  company or a posting already there is recognised.
+
+## 🐳 Deployment
+
+**Planned.** One small server and Docker Compose ([ADR-0009](adr/0009-a-server-with-docker-compose.md)):
+the application, PostgreSQL and a scheduler.
+
+- An image built by CI from a tag, and a deployment started by the release.
+- The secrets in the environment of the server, never in an image or in the repository.
+- A backup of the database every night, restored once to prove it works.
+- An alert when a run fails, when a source returns nothing for days, or when the budget of a day is
+  reached.
+
+## 🔐 Configuration and secrets
+
+**Planned.** Everything about the person is configuration, and none of it is in the repository:
+
+| What | Where | In the repository |
+| --- | --- | --- |
+| The profile: what is wanted, what is refused, the experience | a private file | an invented example |
+| The watchlist: the companies and their connectors | a private file | an invented example |
+| The tokens: the model provider, the bot, the tracker, the database | the environment | the names of the variables |
+
+`.gitignore` already leaves out the `local` folders of `conf/` and its files named as credentials.
+
+## 📁 Repository layout
+
+```text
+.
+├── src/hustleops/                          the package
+│   ├── cli.py                              the command line: its options, its entry point
+│   ├── __main__.py                         python -m hustleops
+│   ├── __init__.py                         the version, read from the installed package
+│   └── py.typed                            the package ships its types
+├── tools/                                  the checks the repository wrote for itself (python -m tools.<name>)
+│   ├── changelog.py                        Keep a Changelog validation and release notes
+│   ├── commit_msg.py                       commit-msg hook: Conventional Commits with an optional emoji
+│   ├── project.py                          the version of pyproject.toml
+│   └── slug.py                             GitHub-compatible heading anchors
+├── tests/                                  pytest suite: the package, the tools, the Makefile, the hooks,
+│                                           the workflows, the rulesets, the templates, the documents
+├── docs/
+│   ├── ARCHITECTURE.md                     this document
+│   └── adr/                                the decisions, one record each, and their index
+├── .github/                                workflows, rulesets, Dependabot, issue forms, PR template,
+│                                           CODEOWNERS
+├── Makefile                                developer entry point (`make help`)
+├── README.md                               what the project is, how it works, where it stands
+├── CONTRIBUTING.md                         the manual of the repository: setup, checks, rules, releases
+├── CHANGELOG.md                            the history of the versions: a release takes its notes from it
+├── SECURITY.md, CODE_OF_CONDUCT.md         how to report a vulnerability; how to behave
+├── LICENSE                                 Apache-2.0
+├── pyproject.toml, uv.lock                 the package and its tools, locked with uv; Ruff, ty and pytest settings
+├── .python-version                         the Python of the environment: Python 3.14
+├── .gitignore, .gitattributes              what git leaves out, and how it treats each kind of file
+├── .editorconfig                           how an editor writes each kind of file
+├── .pre-commit-config.yaml                 every linter, run locally and in CI
+└── .markdownlint-cli2.yaml, .lychee.toml   the Markdown rules; the addresses the link check leaves out
+```
+
+The package will grow along the pipeline, with the domain in the middle and the outside world at the
+edges: typed objects and rules that do no input or output; ports that say what the domain asks of a
+model, a store, a notifier and a source; adapters that speak to Claude, PostgreSQL, Telegram, Notion and
+each kind of source; the agents and their tools; the steps of the pipeline; the command line.
+
+## 🚦 Quality gates
+
+The Lint and Test jobs of CI run locally with `make check`, through the same pre-commit configuration
+and with the same versions of the tools: those of `uv.lock` for Ruff, ty and pytest, the `rev` of the
+configuration for the other hooks. `make build` and `make links` repeat the two other jobs, the build and
+the link check:
+
+| Area | Tools |
+| --- | --- |
+| Python | Ruff (lint and format) and ty (types), with the rules of the maintainer's uv template, kept whole: typed signatures everywhere; pytest on Python 3.12, 3.13 and 3.14, with branch coverage of `src/` and `tools/` in the summary of a run |
+| Package | the wheel and the source archive are built on every pull request, and the wheel is installed alone and its command run: a file left out of the wheel fails there, not at a user's |
+| Markdown | markdownlint-cli2, pytest (links between the files of the repository, anchors as GitHub writes them, the index of the decision records), lychee (every address, on pull requests and weekly) |
+| Editor | `.editorconfig`, the maintainer's template with a section for this repository: encoding, line endings and indentation of each kind of file |
+| Workflows | actionlint (with shellcheck on the `run` steps), zizmor, check-jsonschema (workflows, Dependabot, issue forms); pytest reads what no run of CI reaches: the rulesets, the pins of the actions, the path of a release |
+| Repository | a file over 1 MB among the tracked files, merge conflicts, private keys and tokens (gitleaks), line endings, trailing whitespace |
+| History | `CHANGELOG.md` format; commit messages (Conventional Commits, optional leading emoji), by a hook on each commit and by CI on the commits of a pull request; the version of `pyproject.toml` is the newest release of `CHANGELOG.md` |
+
+## 🚀 CI/CD
+
+```mermaid
+flowchart LR
+    PRQ["pull request"] --> CI["CI: lint · test on three Pythons · build"]
+    PUSH["push to main"] --> CI
+    TAG["tag vX.Y.Z"] --> REL["Release: jobs of CI → wheel and archive → attest → GitHub release"]
+    WEEK["weekly"] --> LINKS["Links: lychee"]
+    MONTH["1st and 15th"] --> DEP["Dependabot: actions · uv · pre-commit"]
+```
+
+| Workflow | Trigger | Does |
+| --- | --- | --- |
+| `ci.yml` | push to `main`, pull requests, called by `release.yml` | the hooks, the commit messages of the branch, pytest on each supported Python with its coverage, builds the wheel and the source archive, runs the wheel and uploads both as an artifact; its last job, `CI`, is the check the ruleset of `main` requires |
+| `release.yml` | tag `vX.Y.Z` | runs the jobs of `ci.yml` on the tagged commit; when they pass, checks that the tag is the version of `pyproject.toml`, has its notes and is on `main`, then builds the package, attests provenance, publishes the release with the changelog section as notes |
+| `links.yml` | weekly, Markdown pull requests | checks the links and anchors of the documents with lychee, except the addresses `.lychee.toml` leaves out |
+
+**Supply-chain hardening:** every action is pinned to a full commit SHA (Dependabot keeps them current
+with a 7-day cooldown, and GitHub refuses a run that calls an action by tag), `permissions` default to
+none and each job asks only for what it needs, checkouts do not persist credentials, the job that
+publishes does not use caches, uv installs the versions of `uv.lock` only (`UV_LOCKED`), a `run` step fails
+when a command of a pipe fails, `release.yml` calls `ci.yml` as the file of the running commit (`$/`),
+and zizmor audits the workflows on every commit.
+
+**Rules of the repository:** `main` only changes through a pull request whose `CI` check passed on a
+branch up to date with it, with signed commits; a release tag is never moved or deleted. Nobody pushes to
+`main` directly; the owner alone can merge a pull request before its checks pass. The two
+rulesets are files of `.github/rulesets/`, sent to GitHub with `make rulesets` and compared with
+`make rulesets-check`; the settings GitHub keeps outside any file (secret scanning, push protection,
+pinned actions, a read-only token) are applied by `make github-settings`.
+[CONTRIBUTING.md](../CONTRIBUTING.md#-branch-and-tag-rules) lists both.
+
+## 🔖 Versioning and releases
+
+- [Semantic Versioning](https://semver.org/) applied to what a user relies on, the command line, the
+  configuration and the stored data: **major** for a change that breaks a setup, **minor** for new
+  commands, sources or agents, **patch** for fixes. Until 1.0.0 a minor version may break a setup.
+- [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): every change lands under `## [Unreleased]`;
+  `tools/changelog.py` validates the file and extracts a version's section as release notes.
+- `pyproject.toml` holds the version of the latest release, `0.0.0` before the first; the package reads
+  it from its own metadata, so the command line, the wheel and the tag cannot disagree.
+- A release is a pull request, then a signed tag on its merge commit. The tag starts `release.yml`,
+  which runs the jobs of `ci.yml` before it publishes: a tag whose checks fail gives no release.
+- The package goes to PyPI from the first release that collects postings
+  ([ADR-0010](adr/0010-public-apache-2-0-and-pypi.md)); until then a release is a GitHub release.
+
+## 🧭 Design decisions
+
+The decisions about the product each have a [record](adr/README.md): what was chosen, against what, and
+what it costs. The ones below are about the repository itself.
+
+**uv with a lockfile.** One fast tool installs Python 3.14, the version of `.python-version`, resolves
+dependencies and runs commands, and `UV_LOCKED=1` makes CI fail instead of silently resolving new versions.
+
+**A `src/` layout.** The tests import the installed package, not the folder they stand beside: a file
+missing from the package fails a test, and the build job runs the wheel alone for the same reason.
+
+**One version of each tool.** Ruff, ty and pytest are development dependencies in `uv.lock`, and the
+hooks start them with `uv run`. The editor, the hooks, `make` and CI cannot disagree on a file, and one
+pull request of Dependabot updates them everywhere.
+
+**One required check.** The ruleset of `main` requires a single job, `CI`, which passes when every
+other job of the run passed. Jobs can be added, renamed or split without touching the ruleset, and a
+test fails when the ruleset and the workflow stop naming the same job.
+
+**Rules as files.** The rulesets are JSON files reviewed like code, not settings clicked in a browser:
+their history is in git, and a command compares them with what GitHub enforces.
+
+**Tests for what CI never runs.** A release, a ruleset and a pinned action are only exercised on a
+tag or by GitHub itself, so pytest reads the files: the release waits for the checks, the required
+check exists, every action names a commit.
+
+**Tools of the repository outside the package.** `tools/` checks the changelog and the commit messages
+of this repository; nobody who installs `hustleops` needs them, so the wheel does not carry them.

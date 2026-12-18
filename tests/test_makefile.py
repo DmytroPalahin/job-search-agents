@@ -73,6 +73,7 @@ def test_no_target_is_taken_for_a_file() -> None:
 def test_the_callers_are_found() -> None:
     names: set[str] = {caller.relative_to(ROOT).as_posix() for caller in CALLERS}
     assert {"README.md", "CHANGELOG.md", ".pre-commit-config.yaml"} <= names
+    assert {"CONTRIBUTING.md", "docs/ARCHITECTURE.md"} <= names
     assert {".github/workflows/ci.yml", ".github/workflows/release.yml"} <= names
 
 

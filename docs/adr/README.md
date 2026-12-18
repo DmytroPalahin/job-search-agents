@@ -1,0 +1,40 @@
+# 🧭 Decision records
+
+One record per decision that shapes HustleOps: what was true when it was taken, what was chosen, and what
+it brings (✅) and costs (⚠️). [ADR-0001](0001-record-architecture-decisions.md) says why they are kept.
+[ARCHITECTURE.md](../ARCHITECTURE.md) describes the design these decisions add up to.
+
+| Record | Decision | Status |
+| --- | --- | --- |
+| [ADR-0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [ADR-0002](0002-collect-without-a-model.md) | Collect postings without a model | Accepted |
+| [ADR-0003](0003-claude-behind-a-port.md) | Claude behind a port | Accepted |
+| [ADR-0004](0004-agent-loop-by-hand-then-langgraph.md) | An agent loop written by hand, then LangGraph | Accepted |
+| [ADR-0005](0005-postgresql.md) | PostgreSQL as the store | Accepted |
+| [ADR-0006](0006-telegram-first.md) | Telegram first, a dashboard later | Accepted |
+| [ADR-0007](0007-public-interfaces-first.md) | Public interfaces first | Accepted |
+| [ADR-0008](0008-notion-tracker-read-and-written.md) | The Notion tracker is read and written | Accepted |
+| [ADR-0009](0009-a-server-with-docker-compose.md) | A server with Docker Compose | Accepted |
+| [ADR-0010](0010-public-apache-2-0-and-pypi.md) | A public repository, Apache-2.0, on PyPI from the first working release | Accepted |
+
+## 📝 Add a record
+
+1. Take the next number and name the file `NNNN-a-few-words.md`.
+2. Write it as the others are written:
+
+   ```markdown
+   # ADR-NNNN: The decision, as a title
+
+   **Status:** Accepted · **Date:** YYYY-MM-DD
+
+   ## Context
+
+   ## Decision
+
+   ## Consequences
+   ```
+
+3. Add its line to the table above, and commit both in the pull request that makes the decision.
+
+A record is not rewritten when a decision changes. Write a new one, and give the old one the status
+`Superseded by ADR-NNNN`, here and in its file: the reasons of the first decision stay readable.
