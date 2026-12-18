@@ -1,0 +1,27 @@
+# The profile: what one person looks for, what they refuse, and what they have done.
+#
+# This one is invented. Copy it to conf/local/profile.toml, which git leaves out, and
+# write yours there, in plain words: it is read as it is written.
+
+# what is looked for, one wish per line
+wants = [
+    "a data engineering or machine learning engineering job, senior or staff",
+    "Lyon, or remote from France",
+    "a permanent contract",
+    "a product whose data is the product, not a report about it",
+]
+
+# what rules a posting out, whatever else it says
+refuses = [
+    "an internship, an apprenticeship or a freelance mission",
+    "more than two days a week on site outside Lyon",
+    "a job that asks for fluent German",
+]
+
+# the experience, as it would be told to a recruiter
+experience = """
+Seven years of data engineering, the last three as the lead of a team of four.
+Built batch and streaming pipelines in Python and SQL on PostgreSQL, Kafka and Spark,
+then the feature store and the serving of the models that read them.
+Speaks French and English. Has never worked in finance, and would like to see it.
+"""
