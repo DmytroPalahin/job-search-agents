@@ -51,6 +51,15 @@ configuration may change in a **minor** version; a **patch** version fixes a bug
   for, is refused when the watchlist is read, with its line. An answer with a posting that cannot be
   read is refused whole, and a source that does not answer has an error of its own,
   `SourceUnavailableError`. No command runs the connectors yet.
+- The store: the postings are kept in PostgreSQL, through a port, `Store`, and its adapter on psycopg,
+  in plain SQL. A posting collected twice is kept once; one whose content changed gets a new version
+  and keeps the others; one its source no longer returns is marked as gone, and no longer is when it
+  comes back. A run is kept with what it read for each company: how many postings, and how many of them
+  new, changed, gone and back, or the error of the source and its reason.
+- `hustleops migrate`, which gives the database of `HUSTLEOPS_DATABASE_URL` its schema: the migrations
+  are SQL files of the package, applied in order, each one once. `make db` starts a PostgreSQL 18 with
+  Docker Compose and migrates it; `make db-stop` stops it. The tests of the store run against a real
+  PostgreSQL, on a laptop and in CI, in databases they create and drop.
 
 ### Fixed
 
