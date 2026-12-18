@@ -35,5 +35,9 @@ configuration may change in a **minor** version; a **patch** version fixes a bug
 - The first types of the pipeline, in a package laid out in layers: a posting as a source gives it, with
   a content hash that says whether it changed; the port a connector implements, `Source`; and the errors
   of a source, each with a name. The package gets its first dependency, pydantic.
+- The settings: the tokens are read from the environment, the watchlist and the profile from two private
+  TOML files of `conf/local/`, or of the folder `HUSTLEOPS_CONFIG_DIR` names. A file that does not fit
+  is refused with the line and the reason of each mistake. The repository shows an invented example of
+  each file in `conf/example/`, and the names of the variables in `.env.example`.
 
 [Unreleased]: https://github.com/DmytroPalahin/job-search-agents/commits/main
