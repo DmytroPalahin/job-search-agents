@@ -71,6 +71,7 @@ def test_no_target_is_taken_for_a_file() -> None:
 def test_the_callers_are_found() -> None:
     names: set[str] = {caller.relative_to(ROOT).as_posix() for caller in CALLERS}
     assert {"README.md", "CHANGELOG.md", ".pre-commit-config.yaml"} <= names
+    assert {".github/workflows/ci.yml", ".github/workflows/release.yml"} <= names
 
 
 def test_a_call_is_read_where_a_command_is_written() -> None:
@@ -102,3 +103,21 @@ def test_a_named_target_exists(caller: Path) -> None:
         for call in CALL.finditer(string=caller.read_text(encoding="utf-8"))
     }
     assert named <= known, f"the Makefile has no target {sorted(named - known)}"
+
+
+def test_ci_runs_the_commands_a_contributor_runs() -> None:
+    """A check that CI writes out itself drifts from the one of the Makefile."""
+    workflow: str = (ROOT / ".github" / "workflows" / "ci.yml").read_text(
+        encoding="utf-8"
+    )
+    called: list[str] = [call["name"] for call in CALL.finditer(string=workflow)]
+    assert called == ["lint", "commits", "coverage", "build"]
+
+
+def test_a_release_runs_the_commands_a_maintainer_runs_before_the_tag() -> None:
+    """`make release-check` and `make notes` show what the workflow will do."""
+    workflow: str = (ROOT / ".github" / "workflows" / "release.yml").read_text(
+        encoding="utf-8"
+    )
+    called: list[str] = [call["name"] for call in CALL.finditer(string=workflow)]
+    assert called == ["release-check", "notes", "build"]
