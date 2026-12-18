@@ -7,9 +7,12 @@ address here is invented.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING, Any, NamedTuple
 
+import httpx2
+
+from hustleops.adapters.http_client import HttpClient
 from hustleops.domain.errors import SourceError, UnknownCompanyError
 from hustleops.domain.posting import Posting
 from hustleops.domain.watchlist import Company
@@ -79,3 +82,78 @@ class FakeSource:
         if isinstance(answer, SourceError):
             raise answer
         return answer
+
+
+class Clock:
+    """The time, as a test tells it: it stands still, and moves on when the code under
+    test sleeps or when the test moves it. No test waits for real.
+    """
+
+    START: datetime = datetime(2026, 12, 18, 8, 0, tzinfo=UTC)
+
+    def __init__(self) -> None:
+        # seconds since a moment that does not matter, as `time.monotonic` counts
+        self.time: float = 1000.0
+        # every wait the code under test asked for, in order
+        self.waits: list[float] = []
+
+    def __call__(self) -> float:
+        return self.time
+
+    def sleep(self, seconds: float) -> None:
+        self.waits.append(seconds)
+        self.time += seconds
+
+    def now(self) -> datetime:
+        """The date and the hour, which move with the seconds."""
+        return self.START + timedelta(seconds=self.time - 1000.0)
+
+
+class Reply(NamedTuple):
+    """What a pretended source answers to one request."""
+
+    status: int = 200
+    headers: Mapping[str, str] = {}
+    body: bytes = b"{}"
+
+
+class Script:
+    """A source that answers from a script, at the level of HTTP: what a test gives
+    the client in place of the network.
+
+    It is given the replies to make, in order, and makes the last one again for every
+    further request. An error in place of a reply is raised, as a network that fails
+    would raise it.
+    """
+
+    def __init__(self, *replies: Reply | Exception) -> None:
+        self.replies: tuple[Reply | Exception, ...] = replies
+        # the requests it received, in order: what a test reads to know what the
+        # client really sent
+        self.requests: list[httpx2.Request] = []
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        turn: Reply | Exception = self.replies[
+            min(len(self.requests), len(self.replies)) - 1
+        ]
+        if isinstance(turn, Exception):
+            raise turn
+        return httpx2.Response(
+            status_code=turn.status, headers=turn.headers, content=turn.body
+        )
+
+
+def a_client(*replies: Reply | Exception) -> tuple[HttpClient, Script, Clock]:
+    """The client of the connectors, on a source that makes these replies, with the
+    script that received its requests and the clock that counted its waits.
+    """
+    script: Script = Script(*replies)
+    clock: Clock = Clock()
+    client: HttpClient = HttpClient(
+        transport=httpx2.MockTransport(handler=script),
+        clock=clock,
+        sleep=clock.sleep,
+        now=clock.now,
+    )
+    return client, script, clock
