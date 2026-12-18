@@ -29,6 +29,7 @@ it brings (✅) and costs (⚠️). [ADR-0001](0001-record-architecture-decision
 | [ADR-0021](0021-a-source-that-does-not-answer-has-its-own-error.md) | A source that does not answer has its own error | Accepted |
 | [ADR-0022](0022-psycopg-speaks-to-postgresql-in-plain-sql.md) | psycopg speaks to PostgreSQL, in plain SQL | Accepted |
 | [ADR-0023](0023-migrations-are-sql-files-applied-in-order.md) | Migrations are SQL files, applied in order | Accepted |
+| [ADR-0024](0024-a-posting-is-kept-once-and-its-changes-are-versions.md) | A posting is kept once, and its changes are versions | Accepted |
 
 ## 📝 Add a record
 
