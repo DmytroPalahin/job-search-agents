@@ -22,6 +22,7 @@ it brings (✅) and costs (⚠️). [ADR-0001](0001-record-architecture-decision
 | [ADR-0014](0014-a-content-hash-of-what-a-person-reads.md) | A content hash of what a person reads | Accepted |
 | [ADR-0015](0015-private-files-in-toml-in-conf-local.md) | Private files in TOML, in conf/local | Accepted |
 | [ADR-0016](0016-httpx2-speaks-http.md) | httpx2 speaks HTTP | Accepted |
+| [ADR-0017](0017-one-polite-client-for-every-connector.md) | One polite client for every connector | Accepted |
 
 ## 📝 Add a record
 
