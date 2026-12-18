@@ -208,12 +208,12 @@ repos:
       # the whole test suite takes time: it runs on `git push`, not on every
       # commit, and CI runs it again
       - id: pytest
-        name: pytest (package, tools, Makefile, hooks, workflows, changelog, links)
+        name: pytest (package, tools, Makefile, hooks, workflows, social preview, links)
         entry: uv run --quiet pytest -q
         language: unsupported
         # every file a test reads: tests/test_hooks.py compares this pattern
         # with the tests
-        files: ^(src/|tools/|tests/|docs/|\.github/|\.pre-commit-config\.yaml$|\.python-version$|Makefile$|pyproject\.toml$|uv\.lock$|.*\.md$)
+        files: ^(src/|tools/|tests/|docs/|social-preview/|\.github/|\.pre-commit-config\.yaml$|\.python-version$|Makefile$|pyproject\.toml$|uv\.lock$|.*\.md$)
         pass_filenames: false
         stages: [pre-push]
 
