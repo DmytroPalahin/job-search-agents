@@ -363,7 +363,7 @@ Every dependency is pinned, and [Dependabot](.github/dependabot.yml) proposes th
 
 | Kind | Pinned in | Updated by hand with |
 | --- | --- | --- |
-| Python packages: the package has none yet; the `dev` tools are Ruff, ty, pytest with pytest-cov, pre-commit, markdown-it-py and shellcheck | `pyproject.toml` (lowest versions) and `uv.lock` (exact versions and hashes) | `uv lock --upgrade` |
+| Python packages: the package depends on pydantic; the `dev` tools are Ruff, ty, pytest with pytest-cov, pre-commit, markdown-it-py and shellcheck | `pyproject.toml` (lowest versions) and `uv.lock` (exact versions and hashes) | `uv lock --upgrade` |
 | GitHub Actions | the workflows: a commit hash, with the version in a comment | the hash and the comment of each `uses:` line |
 | Hooks of other repositories: pre-commit-hooks, gitleaks, markdownlint-cli2, check-jsonschema, actionlint, zizmor, shellcheck, uv | the `rev` of `.pre-commit-config.yaml` | `uv run pre-commit autoupdate` |
 
