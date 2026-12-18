@@ -2,8 +2,9 @@
 
 The imports point inward (ADR-0012). The domain imports nothing else of the package,
 and a port only the domain: what a posting is must not depend on how one source, one
-store or one model is spoken to. Nothing but this test would notice an import that
-goes the other way, since the code would run all the same.
+store or one model is spoken to. An adapter may import both, and no module at the root
+of the package. Nothing but this test would notice an import that goes the other way,
+since the code would run all the same.
 """
 
 import ast
@@ -18,6 +19,7 @@ PACKAGE: Path = ROOT / "src" / "hustleops"
 MAY_IMPORT: dict[str, set[str]] = {
     "domain": {"domain"},
     "ports": {"domain", "ports"},
+    "adapters": {"domain", "ports", "adapters"},
 }
 MODULES: list[Path] = sorted(
     module for layer in MAY_IMPORT for module in (PACKAGE / layer).rglob(pattern="*.py")
