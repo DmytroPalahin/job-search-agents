@@ -44,6 +44,9 @@ IMAGE: re.Pattern[str] = re.compile(
 # the address of the database `make db` starts, as the documents write it
 DEVELOPMENT = "postgresql://hustleops:hustleops@127.0.0.1:54320/hustleops"
 MAKE: str | None = shutil.which(cmd="make")
+# what a run of make hands to the commands it starts, the tests among them (`make test`,
+# and `make coverage` in CI): a make started by a test must not read it
+OF_MAKE: tuple[str, ...] = ("MAKEFLAGS", "MFLAGS", "MAKELEVEL")
 
 
 def value_of(key: str, *, text: str) -> str:
@@ -53,6 +56,28 @@ def value_of(key: str, *, text: str) -> str:
     )
     assert len(found) == 1, f"{key} is written {len(found)} times"
     return found[0]
+
+
+def commands_of(target: str, *arguments: str, **environment: str) -> list[str]:
+    """The commands a target of the Makefile would run, without running them."""
+    clean: dict[str, str] = {
+        name: value for name, value in os.environ.items() if name not in OF_MAKE
+    }
+    shown: subprocess.CompletedProcess[str] = subprocess.run(
+        args=[
+            str(object=MAKE),
+            "--no-print-directory",
+            "--dry-run",
+            target,
+            *arguments,
+        ],
+        cwd=ROOT,
+        env=clean | environment,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return shown.stdout.splitlines()
 
 
 def names(server: str) -> set[str]:
@@ -124,15 +149,9 @@ def test_make_db_migrates_the_database_of_compose_whatever_the_environment_names
     None
 ):
     """The address of the environment may be the one of a database with real postings."""
-    shown: subprocess.CompletedProcess[str] = subprocess.run(
-        args=[str(object=MAKE), "--dry-run", "db", "UV=uv"],
-        cwd=ROOT,
-        env=os.environ | {"HUSTLEOPS_DATABASE_URL": "postgresql://elsewhere/real"},
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    assert shown.stdout.splitlines() == [
+    assert commands_of(
+        "db", "UV=uv", HUSTLEOPS_DATABASE_URL="postgresql://elsewhere/real"
+    ) == [
         "docker compose up --detach --wait db",
         f"HUSTLEOPS_DATABASE_URL={DEVELOPMENT} uv run hustleops migrate",
     ]
@@ -141,14 +160,7 @@ def test_make_db_migrates_the_database_of_compose_whatever_the_environment_names
 @pytest.mark.skipif(condition=MAKE is None, reason="make is needed")
 def test_make_db_stop_keeps_what_the_database_holds() -> None:
     """`--volumes` would drop it."""
-    shown: subprocess.CompletedProcess[str] = subprocess.run(
-        args=[str(object=MAKE), "--dry-run", "db-stop"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    assert shown.stdout.splitlines() == ["docker compose down"]
+    assert commands_of("db-stop") == ["docker compose down"]
 
 
 def test_dependabot_follows_the_image_of_compose_within_its_major_version() -> None:
