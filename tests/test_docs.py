@@ -11,6 +11,7 @@ a Markdown file; this test needs no network and runs with every commit.
 from __future__ import annotations
 
 import re
+import tomllib
 from typing import TYPE_CHECKING
 from urllib.parse import SplitResult, unquote, urlsplit
 
@@ -60,6 +61,16 @@ def anchors(path: Path) -> set[str]:
     return found
 
 
+def headings(path: Path) -> list[str]:
+    """The text of each heading of a file, as it is written."""
+    tokens: list[Token] = tokens_of(path=path)
+    return [
+        tokens[index + 1].content
+        for index, token in enumerate(tokens)
+        if token.type == "heading_open"
+    ]
+
+
 def links(path: Path) -> list[str]:
     """Targets of the links and images of a file, HTML ones too, outside code blocks."""
     found: list[str] = []
@@ -96,7 +107,8 @@ def target(link: str, source: Path) -> tuple[Path, str] | None:
 
 def test_the_documents_are_found() -> None:
     names: set[str] = {doc.relative_to(ROOT).as_posix() for doc in DOCS}
-    assert {"README.md", "CHANGELOG.md"} <= names
+    assert {"README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md"} <= names
+    assert {"CODE_OF_CONDUCT.md", "docs/ARCHITECTURE.md", "docs/adr/README.md"} <= names
     assert ".github/PULL_REQUEST_TEMPLATE.md" in names
 
 
@@ -175,3 +187,32 @@ def test_links_to_the_repository_open(doc: Path) -> None:
         elif fragment and file.suffix == ".md" and fragment not in anchors(path=file):
             broken.append(f"{link}: no heading of {file.name} has this anchor")
     assert not broken, "\n".join(broken)
+
+
+@pytest.mark.parametrize(
+    argnames="doc", argvalues=DOCS, ids=lambda doc: doc.relative_to(ROOT).as_posix()
+)
+def test_a_heading_has_no_invisible_character(doc: Path) -> None:
+    """U+FE0F, after an emoji such as a gear, goes into the anchor and breaks links."""
+    marked: list[str] = [
+        heading
+        for heading in headings(path=doc)
+        if "\N{VARIATION SELECTOR-16}" in heading
+    ]
+    assert not marked, f"an emoji of {marked} needs U+FE0F: take another one"
+
+
+@pytest.mark.parametrize(
+    argnames="name", argvalues=["CONTRIBUTING.md", "docs/ARCHITECTURE.md"]
+)
+def test_the_manuals_name_the_python_of_development(name: str) -> None:
+    """A move to another Python is not finished until the documents say so."""
+    version: str = (ROOT / ".python-version").read_text(encoding="utf-8").strip()
+    assert f"Python {version}" in (ROOT / name).read_text(encoding="utf-8")
+
+
+def test_the_readme_names_the_oldest_python_the_package_supports() -> None:
+    with (ROOT / "pyproject.toml").open(mode="rb") as file:
+        oldest: str = tomllib.load(file)["project"]["requires-python"]
+    readme: str = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"[![Python {oldest.removeprefix('>=')}+]" in readme
