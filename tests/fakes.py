@@ -19,6 +19,7 @@ from hustleops.domain.errors import SourceError, StoreError, UnknownCompanyError
 from hustleops.domain.history import (
     Figures,
     Kept,
+    Streak,
     Version,
     aware,
     refuse_what_cannot_be_kept,
@@ -222,7 +223,9 @@ class KeptRun:
         self.finished_at: datetime | None = None
         # for each company the run read: the figures of its answer, or the error
         # that stood in its place
-        self.outcomes: dict[Watched, Figures | SourceError] = {}
+        self.outcomes: dict[Watched, Figures | SourceError | StoreError] = {}
+        # the moment each of them was kept
+        self.at: dict[Watched, datetime] = {}
 
 
 class MemoryStore:
@@ -262,7 +265,12 @@ class MemoryStore:
         self.run(number=run).finished_at = at
 
     def outcome(
-        self, *, run: int, company: Company, outcome: Figures | SourceError
+        self,
+        *,
+        run: int,
+        company: Company,
+        outcome: Figures | SourceError | StoreError,
+        at: datetime,
     ) -> None:
         """Keep what a run did with a company: once, as a table would."""
         kept: KeptRun = self.run(number=run)
@@ -270,6 +278,7 @@ class MemoryStore:
         if watched in kept.outcomes:
             raise StoreError(reason=f"run {run} already read {company.name}")
         kept.outcomes[watched] = outcome
+        kept.at[watched] = at
 
     def keep(
         self, *, run: int, company: Company, postings: Sequence[Posting], at: datetime
@@ -321,15 +330,35 @@ class MemoryStore:
             read=len(postings), new=new, changed=changed, gone=gone, back=back
         )
         # the answer is kept whole or not at all: nothing was written until here
-        self.outcome(run=run, company=company, outcome=figures)
+        self.outcome(run=run, company=company, outcome=figures, at=at)
         self.postings[self.watched(company=company)] = after
         return figures
 
     def keep_failure(
-        self, *, run: int, company: Company, error: SourceError, at: datetime
+        self,
+        *,
+        run: int,
+        company: Company,
+        error: SourceError | StoreError,
+        at: datetime,
     ) -> None:
         aware(at=at)
-        self.outcome(run=run, company=company, outcome=error)
+        self.outcome(run=run, company=company, outcome=error, at=at)
+
+    def streak(self, *, company: Company) -> Streak | None:
+        watched: Watched = self.watched(company=company)
+        failures: int = 0
+        last_read_at: datetime | None = None
+        # the runs in the order they started, as their numbers say
+        for _, run in sorted(self.runs.items()):
+            if watched not in run.outcomes:
+                continue
+            if isinstance(run.outcomes[watched], Figures):
+                failures = 0
+                last_read_at = run.at[watched]
+            else:
+                failures += 1
+        return Streak(runs=failures, last_read_at=last_read_at) if failures else None
 
     def kept(self, *, company: Company) -> Sequence[Kept]:
         return list(self.postings.get(self.watched(company=company), {}).values())

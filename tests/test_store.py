@@ -18,7 +18,7 @@ from hustleops.domain.errors import (
     StoreError,
     UnexpectedAnswerError,
 )
-from hustleops.domain.history import Figures
+from hustleops.domain.history import Figures, Streak
 from hustleops.domain.watchlist import Company
 from hustleops.ports.store import Store
 from tests.fakes import ACME, MemoryStore, a_posting
@@ -455,6 +455,92 @@ def test_a_source_may_fail_before_anything_of_it_was_ever_kept(store: Store) -> 
         at=FIRST,
     )
     assert list(store.kept(company=ACME)) == []
+
+
+# a company that is not read, run after run
+
+
+def fail(store: Store, *, at: datetime, company: Company = ACME) -> None:
+    """One run that could not read one company."""
+    run: int = store.start_run(at=at)
+    store.keep_failure(
+        run=run,
+        company=company,
+        error=SourceUnavailableError(
+            source="fake", company=company.name, reason="no answer in time"
+        ),
+        at=at,
+    )
+    store.finish_run(run=run, at=at)
+
+
+def test_a_company_no_run_asked_for_has_no_streak(store: Store) -> None:
+    assert store.streak(company=ACME) is None
+
+
+def test_a_company_whose_last_answer_was_kept_has_no_streak(store: Store) -> None:
+    keep(store, a_posting(), at=FIRST)
+    assert store.streak(company=ACME) is None
+    fail(store, at=SECOND)
+    keep(store, a_posting(), at=THIRD)
+    assert store.streak(company=ACME) is None
+
+
+def test_a_company_that_was_never_read_counts_its_failures(store: Store) -> None:
+    fail(store, at=FIRST)
+    assert store.streak(company=ACME) == Streak(runs=1, last_read_at=None)
+    fail(store, at=SECOND)
+    assert store.streak(company=ACME) == Streak(runs=2, last_read_at=None)
+
+
+def test_the_failures_are_counted_since_the_last_answer_that_was_kept(
+    store: Store,
+) -> None:
+    fail(store, at=FIRST)
+    keep(store, a_posting(), at=SECOND)
+    keep(store, a_posting(), at=THIRD)
+    fail(store, at=FOURTH)
+    fail(store, at=FOURTH + timedelta(days=1))
+    fail(store, at=FOURTH + timedelta(days=2))
+    assert store.streak(company=ACME) == Streak(runs=3, last_read_at=THIRD)
+
+
+def test_an_answer_with_nothing_in_it_is_an_answer_that_was_kept(store: Store) -> None:
+    """A board with no posting was read: it is not a source that fails."""
+    fail(store, at=FIRST)
+    keep(store, at=SECOND)
+    assert store.streak(company=ACME) is None
+
+
+def test_the_streak_of_a_company_is_its_own(store: Store) -> None:
+    moved: Company = Company(
+        name="Acme Robotics", connector="fake", settings={"board": "acme-careers"}
+    )
+    keep(store, a_posting(), at=FIRST)
+    fail(store, at=SECOND, company=GLOBEX)
+    fail(store, at=THIRD, company=GLOBEX)
+    fail(store, at=THIRD, company=moved)
+    assert store.streak(company=ACME) is None
+    assert store.streak(company=GLOBEX) == Streak(runs=2, last_read_at=None)
+    assert store.streak(company=moved) == Streak(runs=1, last_read_at=None)
+
+
+def test_an_answer_the_store_did_not_keep_is_a_failure_like_another(
+    store: Store,
+) -> None:
+    """A run keeps why it has no postings for a company, whoever failed: the source,
+    or the store itself.
+    """
+    keep(store, a_posting(), at=FIRST)
+    run: int = store.start_run(at=SECOND)
+    store.keep_failure(
+        run=run,
+        company=ACME,
+        error=StoreError(reason="the postings of Acme Robotics were not kept"),
+        at=SECOND,
+    )
+    assert store.streak(company=ACME) == Streak(runs=1, last_read_at=FIRST)
+    assert only(store).gone_at is None
 
 
 # the runs

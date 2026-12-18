@@ -15,8 +15,8 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from datetime import datetime
 
-    from hustleops.domain.errors import SourceError
-    from hustleops.domain.history import Figures, Kept
+    from hustleops.domain.errors import SourceError, StoreError
+    from hustleops.domain.history import Figures, Kept, Streak
     from hustleops.domain.posting import Posting
     from hustleops.domain.watchlist import Company
 
@@ -60,11 +60,25 @@ class Store(Protocol):
         ...
 
     def keep_failure(
-        self, *, run: int, company: Company, error: SourceError, at: datetime
+        self,
+        *,
+        run: int,
+        company: Company,
+        error: SourceError | StoreError,
+        at: datetime,
     ) -> None:
-        """Keep that a source did not give the postings of a company to this run,
-        and why. What is kept of its postings does not change: none of them is gone
-        because its source failed.
+        """Keep that this run has no postings for a company, and why: its source
+        did not give them, or the store did not keep them. What is kept of its
+        postings does not change: none of them is gone because of a failure.
+        """
+        ...
+
+    def streak(self, *, company: Company) -> Streak | None:
+        """Say for how long a company has not been read: the failures the runs kept
+        for it since the last answer that was kept, and the moment of that answer.
+
+        None when the last run that asked for the company kept its answer, and when
+        no run ever asked for it.
         """
         ...
 
