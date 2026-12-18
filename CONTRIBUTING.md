@@ -46,8 +46,9 @@ others.
 ## 🧰 Development setup
 
 Requirements: [uv](https://docs.astral.sh/uv/), Git and GNU Make. uv brings Python 3.14 itself when the
-machine does not have it. Three targets need more: `make links` needs [lychee](https://lychee.cli.rs/),
-and the targets that talk to GitHub need [`gh`](https://cli.github.com/) and `jq`.
+machine does not have it. Some targets need more: `make links` needs [lychee](https://lychee.cli.rs/),
+`make social` Google Chrome or Chromium, and the targets that talk to GitHub [`gh`](https://cli.github.com/)
+and `jq`.
 
 ```bash
 make setup                                       # Python environment and Git hooks
@@ -57,6 +58,7 @@ make commits                                     # the messages of the commits t
 make test                                        # the tests; make coverage adds what they do not reach
 make build                                       # dist/: the wheel and the source archive of the package
 make links                                       # every link of the documents, requested
+make social                                      # social-preview/social-preview-{dark,light}.png
 make help                                        # every target
 ```
 
@@ -145,7 +147,7 @@ tests. `make lint` and CI run them on every file.
 | `ty` | the types, when the commit has Python code, `pyproject.toml` or `uv.lock` | no |
 | `changelog` | `CHANGELOG.md` follows Keep a Changelog | no |
 | `commit-msg` | the message of the commit ([convention](#-commit-messages)); `make commits` reads the commits of a whole branch | no |
-| `pytest` | the tests, before a push that carries a file they read: code, workflows, rulesets, issue forms, the hooks file, the `Makefile`, `.python-version`, Markdown | no |
+| `pytest` | the tests, before a push that carries a file they read: code, workflows, rulesets, issue forms, the social preview, the hooks file, the `Makefile`, `.python-version`, Markdown | no |
 
 - A hook that repairs a file stops the commit: look at the change, `git add` it and commit again.
 - Ruff, ty and pytest run with `uv run`: their versions are the ones of `uv.lock`, the same in the
@@ -163,6 +165,32 @@ tests. `make lint` and CI run them on every file.
 - Two hooks find nothing in CI. `check-merge-conflict` only reads the files of a merge or a rebase in
   progress, and `gitleaks` the changes staged for a commit: nothing is staged in CI. Secret scanning and
   push protection of GitHub read the pushed commits instead ([Security settings](#-security-settings)).
+
+### Social preview
+
+The image a link to the repository shows when it is shared. One page,
+[`social-preview/social-preview.html`](social-preview/social-preview.html), gives one PNG per theme:
+
+```bash
+make social                                      # dark and light
+make social THEME=dark                           # one theme
+```
+
+- Output: `social-preview/social-preview-dark.png` and `social-preview-light.png`, 2560 × 1280 px (twice the
+  1280 × 640 px GitHub recommends), under the 1 MB GitHub accepts. `make social` checks both figures, and a
+  test checks them on the committed images.
+- The texts are in the `<body>` of the page. Its sentence, the steps of its pipeline and the three
+  decisions of its posting are those of `README.md`: a test fails when one of them changes in one place
+  only. The posting it shows is invented.
+- A colour is written in one of the two palettes at the top of the style sheet, dark (`:root`) and light
+  (`:root:target`), and nowhere else. The tests compute the contrast of each text on what it is written
+  on: 4.5:1 or more, in both themes.
+- The page loads nothing and moves nothing, so one page gives one image. Chrome is asked for less motion
+  all the same (`STILL` in `tools/chrome.py`): a page that would move is drawn as it ends.
+- The page asks for the fonts of the system. On a Mac they are San Francisco: the committed images are
+  drawn on one. Build both themes on the same machine.
+- The image is uploaded by hand, GitHub has no API for it: **Settings > General > Social preview > Edit >
+  Upload an image**. The dark theme is the one in use.
 
 ## 🔀 Issues and pull requests
 
@@ -385,7 +413,7 @@ short summary in English, in the imperative. The form is that of
 | Scope | What it covers |
 | --- | --- |
 | `cli`, or a module of `src/hustleops` by its name | the package |
-| `tools`, `changelog`, `tests` | the tools of `tools/`, or one of them by its name; the tests |
+| `tools`, `changelog`, `social`, `tests` | the tools of `tools/`, or one of them by its name; the social preview; the tests |
 | `readme`, `contributing`, `architecture`, `adr`, `security` | the documents of the project |
 | `make`, `hooks`, `deps`, `pyproject` | the `Makefile`, the hooks, `uv.lock` with the `dev` tools, the settings of `pyproject.toml` |
 | `git`, `editorconfig` | the `.gitignore` and `.gitattributes` of the repository; `.editorconfig` |
@@ -482,6 +510,7 @@ A check that fails prints a line that starts with `✗` or `error:`, and `make` 
 | `zizmor … Failed`, on `git commit` | a security finding in a workflow, `dependabot.yml` or `.pre-commit-config.yaml`: the message gives the rule in brackets, the line, and a link to the page of the rule. Fix it, or accept it with `# zizmor: ignore[<rule>]` and the reason, on the line it points to |
 | ``error: The lockfile at `uv.lock` needs to be updated``, in CI | `pyproject.toml` changed without `uv.lock`: run `uv lock` and commit both files |
 | a link reported by `make links`, or by the *Links* workflow | the page moved or closed: correct the address. A site that refuses automated requests goes in the `exclude` list of [`.lychee.toml`](.lychee.toml) |
+| `error: Chrome or Chromium is needed to draw the social preview` | no browser was found: install one, or name its program: `CHROME=/path/to/chrome make social` |
 | The Tab key inserts the wrong indentation | the editor does not read [`.editorconfig`](.editorconfig): in VS Code, install the EditorConfig extension ([Editor settings](#editor-settings)) |
 | `ModuleNotFoundError: No module named 'hustleops'`, in a folder of iCloud Drive | macOS hides the files of `.venv` that iCloud syncs, and Python 3.13 and later skip a hidden `.pth` file, the one that makes `src/` importable: keep the environment [out of the sync](#rebuilding-the-environment) |
 | `ModuleNotFoundError`, or import errors that make no sense | the environment is out of date or damaged: `uv sync`; if that is not enough, [rebuild it](#rebuilding-the-environment) |
@@ -500,6 +529,7 @@ A check that fails prints a line that starts with `✗` or `error:`, and `make` 
 | `make release-check` answers `✗ pyproject.toml or CHANGELOG.md has changes that are not committed` | the target reads the two files in the folder, and a tag names HEAD: the version it would accept is not in a commit yet. Commit them on the branch of the release, merge it, then run the target again on `main` |
 | After a tag, **Publish the release** is skipped | a job of CI failed on the tagged commit, and nothing was published. The tag stays: correct `main` through a pull request and release the next patch version |
 | **Publish the release** failed: the tag is on GitHub, without a release | after a network error, **Re-run failed jobs** is enough. A mistake in the workflow cannot be corrected for that tag, whose run reads the workflow of its own commit: release the next patch version |
+| A shared link of the repository still shows the former preview | the site keeps its own copy for days; some offer a tool that reads the page again (the Post Inspector of LinkedIn, `@WebpageBot` on Telegram) |
 | The link check no longer runs on Mondays | GitHub pauses a scheduled workflow after 60 days without activity in the repository: switch it on again in the **Actions** tab, or with `gh workflow enable links.yml` |
 
 ### Rebuilding the environment

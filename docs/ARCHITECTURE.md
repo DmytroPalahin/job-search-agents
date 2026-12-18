@@ -207,12 +207,16 @@ the application, PostgreSQL and a scheduler.
 │   ├── changelog.py                        Keep a Changelog validation and release notes
 │   ├── commit_msg.py                       commit-msg hook: Conventional Commits with an optional emoji
 │   ├── project.py                          the version of pyproject.toml
-│   └── slug.py                             GitHub-compatible heading anchors
+│   ├── slug.py                             GitHub-compatible heading anchors
+│   ├── social.py                           the social preview: a screenshot of its page per theme
+│   └── chrome.py                           the browser that draws it
 ├── tests/                                  pytest suite: the package, the tools, the Makefile, the hooks,
-│                                           the workflows, the rulesets, the templates, the documents
+│                                           the workflows, the rulesets, the templates, the documents,
+│                                           the social preview
 ├── docs/
 │   ├── ARCHITECTURE.md                     this document
 │   └── adr/                                the decisions, one record each, and their index
+├── social-preview/                         the image of a shared link: its page and one PNG per theme
 ├── .github/                                workflows, rulesets, Dependabot, issue forms, PR template,
 │                                           CODEOWNERS
 ├── Makefile                                developer entry point (`make help`)
@@ -246,6 +250,7 @@ the link check:
 | Python | Ruff (lint and format) and ty (types), with the rules of the maintainer's uv template, kept whole: typed signatures everywhere; pytest on Python 3.12, 3.13 and 3.14, with branch coverage of `src/` and `tools/` in the summary of a run |
 | Package | the wheel and the source archive are built on every pull request, and the wheel is installed alone and its command run: a file left out of the wheel fails there, not at a user's |
 | Markdown | markdownlint-cli2, pytest (links between the files of the repository, anchors as GitHub writes them, the index of the decision records), lychee (every address, on pull requests and weekly) |
+| Social preview | pytest reads the committed images (size, weight) and their page: its texts are those of the README, a colour is written in a palette only, each text has a contrast of 4.5:1 or more in both themes |
 | Editor | `.editorconfig`, the maintainer's template with a section for this repository: encoding, line endings and indentation of each kind of file |
 | Workflows | actionlint (with shellcheck on the `run` steps), zizmor, check-jsonschema (workflows, Dependabot, issue forms); pytest reads what no run of CI reaches: the rulesets, the pins of the actions, the path of a release |
 | Repository | a file over 1 MB among the tracked files, merge conflicts, private keys and tokens (gitleaks), line endings, trailing whitespace |
