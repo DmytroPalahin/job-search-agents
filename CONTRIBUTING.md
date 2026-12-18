@@ -87,8 +87,11 @@ uv run pytest --cov                              # ... with the branch coverage 
 - `pyproject.toml` is the maintainer's uv template, the same in every Python project and in the editor.
   Every rule, setting and per-file section stays, also those for kinds of files this repository does not
   have, so a diff with the template shows only what differs here: the metadata, the packages, the
-  command of the package, `print` allowed in `tools/`, the folder pytest imports `tools` from and the
-  sources of the coverage.
+  command of the package, what a build leaves out, `print` allowed in `tools/`, the folder pytest imports
+  `tools` from and the sources of the coverage.
+- A build copies the folder of the package, not what git tracks: the build backend leaves out the caches
+  of Python by itself, and `[tool.uv.build-backend]` adds the `.DS_Store` of Finder. A test builds the
+  wheel and the source archive from a folder that holds such files, and reads what they carry.
 - An exception for one line is written on that line, with its reason above. The code has none today.
 - Every function has typed arguments and a typed return: Ruff requires it (the `ANN` rules), and the
   package ships its types (`py.typed`). ty checks each of them.
