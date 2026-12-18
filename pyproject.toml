@@ -79,8 +79,10 @@ line-length = 88
 # skip excluded files even when a tool passes them by name (editor, pre-commit)
 force-exclude = true
 
-# roots of first-party code, for import sorting (relative to the project root)
+# roots of first-party code, for import sorting (relative to the project root);
+# ".": the tooling of the repository, tools/, is a folder of the root
 src = [
+    ".",
     "scripts",
     "src",
     "tests",
@@ -217,6 +219,11 @@ force-sort-within-sections = true
     "T201",   # command-line scripts print their output
 ]
 
+# the command-line tools of this repository (python -m tools.<name>)
+"**/tools/**/*.py" = [
+    "T201",   # they print their report
+]
+
 "**/docs/**/*.py" = [
     "T201",
     "S101",
@@ -275,8 +282,11 @@ blanket-ignore-comment = "error"
 [tool.pytest]
 minversion = "9.0"
 testpaths = ["tests"]
-# importlib mode is pytest's recommendation for new projects; the package is
-# installed (editable) by `uv sync`, so no pythonpath hack is needed
+# the package is installed (editable) by `uv sync`; tools/ is not part of it:
+# the tests import `tools` from the root of the repository, found through
+# this line
+pythonpath = ["."]
+# importlib mode is pytest's recommendation for new projects
 addopts = ["-ra", "--import-mode=importlib"]
 # strict config, markers, xfail and parametrize ids
 strict = true
@@ -291,7 +301,7 @@ filterwarnings = ["error"]
 # -----------------------------------------------------------------------------
 [tool.coverage.run]
 branch = true
-source = ["src"]
+source = ["src", "tools"]
 
 [tool.coverage.report]
 show_missing = true
