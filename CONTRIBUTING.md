@@ -147,7 +147,7 @@ tests. `make lint` and CI run them on every file.
 | `ty` | the types, when the commit has Python code, `pyproject.toml` or `uv.lock` | no |
 | `changelog` | `CHANGELOG.md` follows Keep a Changelog | no |
 | `commit-msg` | the message of the commit ([convention](#-commit-messages)); `make commits` reads the commits of a whole branch | no |
-| `pytest` | the tests, before a push that carries a file they read: code, workflows, rulesets, issue forms, the social preview, the hooks file, the `Makefile`, `.python-version`, Markdown | no |
+| `pytest` | the tests, before a push that carries a file they read: code, the examples of `conf/` and `.env.example`, `.gitignore`, workflows, rulesets, issue forms, the social preview, the hooks file, the `Makefile`, `.python-version`, Markdown | no |
 
 - A hook that repairs a file stops the commit: look at the change, `git add` it and commit again.
 - Ruff, ty and pytest run with `uv run`: their versions are the ones of `uv.lock`, the same in the
@@ -413,6 +413,7 @@ short summary in English, in the imperative. The form is that of
 | Scope | What it covers |
 | --- | --- |
 | `cli`, or a module of `src/hustleops` by its name | the package |
+| `conf` | the examples of the private files, and `.env.example` |
 | `tools`, `changelog`, `social`, `tests` | the tools of `tools/`, or one of them by its name; the social preview; the tests |
 | `readme`, `contributing`, `architecture`, `adr`, `security` | the documents of the project |
 | `make`, `hooks`, `deps`, `pyproject` | the `Makefile`, the hooks, `uv.lock` with the `dev` tools, the settings of `pyproject.toml` |
