@@ -36,10 +36,16 @@ dependencies = []
 [dependency-groups]
 # the editor uses these same locked versions of ruff and ty
 # (VS Code extensions: importStrategy = "fromEnvironment", the default)
+# markdown-it-py reads the Markdown files for the tests of their links;
+# shellcheck reads the `run` steps of the workflows: actionlint, a hook of
+# .pre-commit-config.yaml, finds it in this environment
 dev = [
+    "markdown-it-py>=4.0",
+    "pre-commit>=4.7",
     "pytest>=9.0",
     "pytest-cov>=7.0",
     "ruff>=0.17",
+    "shellcheck-py>=0.11.0.1",
     "ty>=1.1",
 ]
 
