@@ -39,7 +39,7 @@ class Source(Protocol):
         changed belongs to whoever calls, with the content hash of a posting.
 
         A connector that cannot answer raises an error of the domain, never the one of
-        the library it speaks through: SourceRefusedError, UnexpectedAnswerError or
-        UnknownCompanyError.
+        the library it speaks through: SourceRefusedError, SourceUnavailableError,
+        UnexpectedAnswerError or UnknownCompanyError.
         """
         ...

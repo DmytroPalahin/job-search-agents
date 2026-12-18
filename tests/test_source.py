@@ -15,6 +15,7 @@ import pytest
 from hustleops.domain.errors import (
     SourceError,
     SourceRefusedError,
+    SourceUnavailableError,
     UnexpectedAnswerError,
     UnknownCompanyError,
 )
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
 
 ERRORS: list[type[SourceError]] = [
     SourceRefusedError,
+    SourceUnavailableError,
     UnexpectedAnswerError,
     UnknownCompanyError,
 ]
