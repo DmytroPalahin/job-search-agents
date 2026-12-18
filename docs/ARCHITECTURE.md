@@ -6,7 +6,8 @@ a choice, the [decision records](adr/README.md).
 
 > [!NOTE]
 > The repository holds the foundations today (the package with its command line, the checks, CI/CD and
-> the rules), the first types of the pipeline (a posting and the port of a source) and the settings.
+> the rules), the first types of the pipeline (a posting and the port of a source), the settings and
+> the HTTP client the connectors will read their sources through.
 > The sections marked **planned** describe the design the [roadmap](../README.md#-status-and-roadmap)
 > builds; each one is rewritten with the pull request that makes it real.
 
@@ -14,7 +15,7 @@ a choice, the [decision records](adr/README.md).
 | --- | --- |
 | [Goals and non-goals](#-goals-and-non-goals) | decided |
 | [Pipeline](#-pipeline), [Agents](#-agents), [Data](#-data) | planned |
-| [Sources](#-sources): [the posting](#the-posting), [the port](#the-port), [the errors](#the-errors) | in place |
+| [Sources](#-sources): [the posting](#the-posting), [the port](#the-port), [the errors](#the-errors), [the client](#the-client) | in place |
 | [Sources](#-sources): [the connectors](#the-connectors) | planned |
 | [Evaluation and cost](#-evaluation-and-cost), [Delivery](#-delivery), [Deployment](#-deployment) | planned |
 | [Configuration and secrets](#-configuration-and-secrets), [Repository layout](#-repository-layout), [Quality gates](#-quality-gates), [CI/CD](#-cicd), [Versioning and releases](#-versioning-and-releases) | in place |
@@ -116,8 +117,9 @@ returning nothing: the model works when a source is configured, not each time it
 ## 🔌 Sources
 
 A source is read by a connector, and collection knows none of them. It knows one promise, the port of a
-source, and every step after it knows what the promise returns: a posting. The posting, the port and the
-errors are in the package; the connectors are planned.
+source, and every step after it knows what the promise returns: a posting. The posting, the port, the
+errors and the client every connector will ask its source through are in the package; the connectors are
+planned.
 
 ### The posting
 
@@ -179,6 +181,36 @@ reason.
 | `SourceRefusedError` | the source will not serve the request: it asks for a login, forbids, or was asked too often | the connector stops and does not insist |
 | `UnexpectedAnswerError` | the answer has another shape than the one the connector reads | a connector to repair, or settings that point elsewhere |
 | `UnknownCompanyError` | the source has no company under these settings | a watchlist to correct |
+
+### The client
+
+`hustleops.adapters.http_client.HttpClient` is the one HTTP client of the connectors
+([ADR-0017](adr/0017-one-polite-client-for-every-connector.md)). A connector gives it an address and gets
+what the source answered; the manners every source is owed are kept in between, once.
+
+| Manner | What the client does |
+| --- | --- |
+| It says who asks | `User-Agent: hustleops/<version> (+<address of the repository>)`, read from the metadata of the package: the project, and nothing of the person who runs it |
+| It waits a limited time | 5 seconds to connect, 30 seconds for each piece of the answer |
+| It asks again, a few times | at most 3 times more, after 1, 2 and 4 seconds, when no answer came in time, when the connection failed, when the server failed (`5xx`) or when the source said it was asked too often (`429`) |
+| It obeys the source | a `Retry-After`, in seconds or as a date, is waited for up to 60 seconds; a source that asks for more is left alone at once, until the next run |
+| It does not hurry a host | one second between an answer of a host and the next request to that host |
+| It goes where it was sent | a redirect is not followed, and an address that is not in `http` or `https` is refused before anything is sent |
+
+- Every status the client does not ask again for comes back as an `Answer`, its status and its body: a
+  `404` or a `403` as much as a `200`. What it means belongs to the connector, which knows its source.
+- When the client stops asking, it raises `NoAnswerError` (no answer in time, a connection that fails,
+  a server that keeps failing) or `AskedTooOftenError` (a source that keeps answering `429`, or asks to
+  wait longer than a minute). A connector turns them into the errors of the domain.
+- It speaks through httpx2 ([ADR-0016](adr/0016-httpx2-speaks-http.md)), which no other module imports:
+  no object and no error of the library leaves the client.
+- `robots.txt` is not read: the first sources are documented addresses, published for programs. The
+  client reads it from the day a connector reads the pages of a site.
+- A run makes one client and gives it to its connectors: the client remembers when each host last
+  answered. It is not made for two threads.
+- No test calls the network: the tests give the client a script that answers in its place and a clock
+  of their own (`tests/fakes.py`), and a fixture refuses every connection
+  ([ADR-0018](adr/0018-the-answers-the-tests-read-are-invented.md)).
 
 ### The connectors
 
@@ -306,6 +338,8 @@ Everything about the person is configuration, and none of it is in the repositor
 │   │   └── errors.py                       the errors of a source, each with a name
 │   ├── ports/                              what the domain asks of the outside world
 │   │   └── source.py                       the port a connector implements
+│   ├── adapters/                           how the package speaks to the outside world
+│   │   └── http_client.py                  the one HTTP client of the connectors, and its manners
 │   ├── settings.py                         the tokens of the environment, and the two private files
 │   ├── cli.py                              the command line: its options, its entry point
 │   ├── __main__.py                         python -m hustleops
@@ -321,7 +355,9 @@ Everything about the person is configuration, and none of it is in the repositor
 ├── tests/                                  pytest suite: the package, its layers and its examples, the
 │   │                                       tools, the Makefile, the hooks, the workflows, the rulesets,
 │   │                                       the templates, the documents, the social preview
-│   └── fakes.py                            what the tests give a port: a source that answers from a script
+│   ├── conftest.py                         what holds for every test: none of them calls the network
+│   └── fakes.py                            what the tests give in place of the world: a source and a
+│                                           network that answer from a script, a clock that does not wait
 ├── conf/
 │   ├── example/                            an invented watchlist and profile: what a private file looks like
 │   └── local/                              the private files of whoever runs the agents: git leaves them out
@@ -350,10 +386,11 @@ The package is laid out in layers, with the domain in the middle and the outside
 ([ADR-0012](adr/0012-a-package-in-layers.md)). `domain/` holds typed objects and rules that do no input
 or output; `ports/` says what the domain asks of a source, and later of a model, a store, a notifier and
 a tracker. `settings.py` stands at the edge: it reads the environment and the private files, and hands
-the domain its typed objects. The next layers arrive with the pipeline: adapters that speak to each kind
-of source, to Claude, PostgreSQL, Telegram and Notion; the agents and their tools; the steps of the
-pipeline. The imports point inward: the domain imports nothing else of the package, a port only the
-domain, and a test fails when one of them points outward.
+the domain its typed objects. `adapters/` holds what speaks to the outside world: today the HTTP client
+of the connectors, then an adapter for each kind of source, for Claude, PostgreSQL, Telegram and Notion.
+The next layers arrive with the pipeline: the agents and their tools, and the steps of the pipeline.
+The imports point inward: the domain imports nothing else of the package, a port only the domain, an
+adapter the two of them, and a test fails when one of them points outward.
 
 ## 🚦 Quality gates
 
@@ -364,7 +401,7 @@ the link check:
 
 | Area | Tools |
 | --- | --- |
-| Python | Ruff (lint and format) and ty (types), with the rules of the maintainer's uv template, kept whole: typed signatures everywhere; pytest on Python 3.12, 3.13 and 3.14, with branch coverage of `src/` and `tools/` in the summary of a run; pytest also reads the imports of the domain and of the ports: none points outward |
+| Python | Ruff (lint and format) and ty (types), with the rules of the maintainer's uv template, kept whole: typed signatures everywhere; pytest on Python 3.12, 3.13 and 3.14, with branch coverage of `src/` and `tools/` in the summary of a run; pytest also reads the imports of the domain, of the ports and of the adapters: none points outward; a fixture refuses, for every test, to open a connection or to look up a name |
 | Package | the wheel and the source archive are built on every pull request, and the wheel is installed alone and its command run: a file left out of the wheel fails there, not at a user's; pytest builds both from a folder that holds files git ignores, and fails when one of them is carried |
 | Markdown | markdownlint-cli2, pytest (links between the files of the repository, anchors as GitHub writes them, the index of the decision records), lychee (every address, on pull requests and weekly) |
 | Social preview | pytest reads the committed images (size, weight) and their page: its texts are those of the README, a colour is written in a palette only, each text has a contrast of 4.5:1 or more in both themes |

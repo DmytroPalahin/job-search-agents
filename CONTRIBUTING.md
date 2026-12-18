@@ -99,6 +99,45 @@ uv run pytest --cov                              # ... with the branch coverage 
 - The version of the package is the one of the latest release, `0.0.0` until the first:
   `hustleops --version` reads it from the installed package.
 
+### Recorded answers
+
+No test calls the network: a fixture of `tests/conftest.py` refuses, for every test, to open a connection
+or to look up a name. A connector is tested on answers kept in the repository, one file per answer of a
+source, and every one of them is invented
+([ADR-0018](docs/adr/0018-the-answers-the-tests-read-are-invented.md)): no real company, posting or
+person is committed, and none is pasted into an issue or a pull request.
+
+| What | Where |
+| --- | --- |
+| The body of an answer, as the source sends it | `tests/answers/<connector>/<case>.json`, or `.txt` for a body that is not JSON |
+| The cases every connector has | `usual`, `empty`, `unknown-company`, `no-place` |
+| The status of the answer, and the address it is expected at | the test that gives the answer to the client |
+| The script that answers in place of the network, and the clock that counts the waits | `Script`, `Clock` and `a_client` in `tests/fakes.py` |
+
+To record an answer, or to renew one after a source changed its shape:
+
+1. Read a real answer once, by hand, into a folder outside the repository. Take a company the source
+   names in its own documentation, not one of your watchlist:
+
+   ```bash
+   curl --silent --show-error --output "$TMPDIR/answer.json" "<the address the source documents>"
+   ```
+
+2. Trim it. Keep the two or three postings the case needs, and for each of them every key, the type of
+   every value and the form of every date and address, also what looks useless (a `null`, an empty
+   list): this is what a connector meets. Long texts are cut to a few sentences that keep their markup.
+3. Replace everything real: the company, by one of
+   [`conf/example/watchlist.toml`](conf/example/watchlist.toml); the titles, the texts and the places;
+   the names and the mail addresses of people; the identifiers; the part of each address that names the
+   company. The host of the source stays, so that the address has the form the source writes.
+4. Write the file under the name of its case, and the test that reads it: what the connector returns for
+   this answer, field by field.
+5. Delete the real answer, and say in the pull request, under **What no check covers**, what was compared
+   with a real answer and what was taken from the documentation alone.
+
+Nothing compares an invented answer with its source again: when a source changes, a person reads a real
+answer and renews the file.
+
 ### Editor settings
 
 [`.editorconfig`](.editorconfig) tells the editor how each kind of file is written, so that a file is already
@@ -366,7 +405,7 @@ Every dependency is pinned, and [Dependabot](.github/dependabot.yml) proposes th
 
 | Kind | Pinned in | Updated by hand with |
 | --- | --- | --- |
-| Python packages: the package depends on pydantic; the `dev` tools are Ruff, ty, pytest with pytest-cov, pre-commit, markdown-it-py and shellcheck | `pyproject.toml` (lowest versions) and `uv.lock` (exact versions and hashes) | `uv lock --upgrade` |
+| Python packages: the package depends on pydantic and httpx2; the `dev` tools are Ruff, ty, pytest with pytest-cov, pre-commit, markdown-it-py and shellcheck | `pyproject.toml` (lowest versions) and `uv.lock` (exact versions and hashes) | `uv lock --upgrade` |
 | GitHub Actions | the workflows: a commit hash, with the version in a comment | the hash and the comment of each `uses:` line |
 | Hooks of other repositories: pre-commit-hooks, gitleaks, markdownlint-cli2, check-jsonschema, actionlint, zizmor, shellcheck, uv | the `rev` of `.pre-commit-config.yaml` | `uv run pre-commit autoupdate` |
 
