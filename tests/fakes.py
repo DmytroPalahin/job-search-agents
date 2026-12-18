@@ -173,6 +173,42 @@ def a_client(*replies: Reply | Exception) -> tuple[HttpClient, Script, Clock]:
     return client, script, clock
 
 
+class Hosts:
+    """Several sources at once, at the level of HTTP: each host answers from a script
+    of its own, so that a run can read three companies and fail on one of them.
+
+    A host that was given no reply is one the code under test should not have asked:
+    the test fails on it.
+    """
+
+    def __init__(self, replies: Mapping[str, Reply | Exception]) -> None:
+        self.scripts: dict[str, Script] = {
+            host: Script(reply) for host, reply in replies.items()
+        }
+        self.clock: Clock = Clock()
+        # how many clients were made on these hosts
+        self.clients: int = 0
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        return self.scripts[request.url.host](request)
+
+    def answer(self, *, host: str, reply: Reply | Exception) -> None:
+        """Give a host another reply to make from now on."""
+        self.scripts[host] = Script(reply)
+
+    def client(self) -> HttpClient:
+        """A client of the connectors on these hosts, whose waits are counted and
+        not waited.
+        """
+        self.clients += 1
+        return HttpClient(
+            transport=httpx2.MockTransport(handler=self),
+            clock=self.clock,
+            sleep=self.clock.sleep,
+            now=self.clock.now,
+        )
+
+
 # the invented answers of the sources, one file per answer (ADR-0018)
 ANSWERS: Path = Path(__file__).parent / "answers"
 
