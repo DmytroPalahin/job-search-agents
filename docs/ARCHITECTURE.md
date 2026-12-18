@@ -7,16 +7,19 @@ a choice, the [decision records](adr/README.md).
 > [!NOTE]
 > The repository holds the foundations today (the package with its command line, the checks, CI/CD and
 > the rules), the first types of the pipeline (a posting and the port of a source), the settings, the
-> HTTP client of the connectors and the first three of them: Greenhouse, Lever and Ashby.
+> HTTP client of the connectors and the first three of them, Greenhouse, Lever and Ashby, and the store
+> that keeps the postings and their history in PostgreSQL.
 > The sections marked **planned** describe the design the [roadmap](../README.md#-status-and-roadmap)
 > builds; each one is rewritten with the pull request that makes it real.
 
 | Section | State |
 | --- | --- |
 | [Goals and non-goals](#-goals-and-non-goals) | decided |
-| [Pipeline](#-pipeline), [Agents](#-agents), [Data](#-data) | planned |
+| [Pipeline](#-pipeline), [Agents](#-agents) | planned |
 | [Sources](#-sources): [the posting](#the-posting), [the port](#the-port), [the errors](#the-errors), [the client](#the-client), [the connectors](#the-connectors) of [three sources](#the-sources-that-are-read) | in place |
 | [Sources](#-sources): [the connectors to come](#the-sources-to-come) | planned |
+| [Data](#-data): [the tables](#the-tables) of the collection, [the store](#the-store), [the migrations](#the-migrations), [the database of a developer and of the tests](#the-database-of-a-developer-and-of-the-tests) | in place |
+| [Data](#-data): the tables of the steps to come | planned |
 | [Evaluation and cost](#-evaluation-and-cost), [Delivery](#-delivery), [Deployment](#-deployment) | planned |
 | [Configuration and secrets](#-configuration-and-secrets), [Repository layout](#-repository-layout), [Quality gates](#-quality-gates), [CI/CD](#-cicd), [Versioning and releases](#-versioning-and-releases) | in place |
 
@@ -287,19 +290,116 @@ repository holds an example of it.
 
 ## 💾 Data
 
-**Planned.** PostgreSQL ([ADR-0005](adr/0005-postgresql.md)), with migrations kept in the repository.
+PostgreSQL ([ADR-0005](adr/0005-postgresql.md)), spoken to with psycopg, in plain SQL
+([ADR-0022](adr/0022-psycopg-speaks-to-postgresql-in-plain-sql.md)). What the collection needs is in
+place: the tables, the port of the store and its adapter, the migrations. The tables of the steps that
+call a model are planned.
 
-| Table | Holds |
-| --- | --- |
-| `company`, `source` | who is watched, and through which connector and settings |
-| `posting` | a posting as the source gave it, its content hash, when it was first and last seen, when it disappeared |
-| `extraction` | the typed fields of a posting, with the version of the prompt and of the schema that produced them |
-| `match` | a score, its reasons and its deal-breakers, with the version of the agent and of the profile |
-| `decision` | what the person answered, and when |
-| `run`, `model_call` | each run of a step; each call of a model with its tokens, its cost, its duration and its trace |
+### The tables
 
-Nothing is overwritten: a new extraction or a new match is a new row, so that two versions of a prompt
-can be compared on the same postings.
+| Table | Holds | State |
+| --- | --- | --- |
+| `company`, `source` | who is watched, and through which connector and settings | in place |
+| `posting` | a posting of a source, under its identifier there: when it was first and last seen, when it was found gone | in place |
+| `posting_version` | each content a posting had: its fields, its content hash, the answer of the source as it came, the run that read it | in place |
+| `run`, `run_source` | each run of the collection; for each company of the run, the figures of its answer, or the error and its reason | in place |
+| `schema_migration` | the migrations the database was given, each with the hash of its text | in place |
+| `extraction` | the typed fields of a posting, with the version of the prompt and of the schema that produced them | planned |
+| `match` | a score, its reasons and its deal-breakers, with the version of the agent and of the profile | planned |
+| `decision` | what the person answered, and when | planned |
+| `model_call` | each call of a model with its tokens, its cost, its duration and its trace | planned |
+
+Nothing is overwritten: a posting that changes gets a new version and keeps the others, and a new
+extraction or a new match will be a new row, so that two versions of a prompt can be compared on the
+same postings.
+
+### The store
+
+`hustleops.ports.store.Store` is what the collection asks of whatever keeps the postings.
+
+```python
+class Store(Protocol):
+    def start_run(self, *, at: datetime) -> int: ...
+
+    def keep(
+        self, *, run: int, company: Company, postings: Sequence[Posting], at: datetime
+    ) -> Figures: ...
+
+    def keep_failure(
+        self, *, run: int, company: Company, error: SourceError, at: datetime
+    ) -> None: ...
+
+    def finish_run(self, *, run: int, at: datetime) -> None: ...
+
+    def kept(self, *, company: Company) -> Sequence[Kept]: ...
+```
+
+`keep` is given one whole answer of a source, every posting it shows for a company, and says what the
+answer changed ([ADR-0024](adr/0024-a-posting-is-kept-once-and-its-changes-are-versions.md)). A posting
+is the same from one answer to the next when it has the same company, the same source (its connector
+and its settings) and the same identifier at that source.
+
+| A posting of the answer, or of the store | What is kept | Counted as |
+| --- | --- | --- |
+| never kept before | the posting, with its content as version 1 | `new` |
+| kept, with the content hash of its last version | the moment it was last seen | |
+| kept, with another content hash | a new version; the others are not touched | `changed` |
+| kept, not marked as gone, missing from the answer | the moment it was found gone | `gone` |
+| marked as gone, and in the answer again | the mark is lifted | `back` |
+
+- The answer is kept whole or not at all, in one transaction, with its figures
+  (`hustleops.domain.history.Figures`: `read`, `new`, `changed`, `gone`, `back`).
+- `keep_failure` keeps that a source did not answer for a company, with the name of the error and its
+  reason. What is kept of the postings does not change: none is gone because its source failed.
+- `kept` returns every posting kept for a company, also those that are gone, each with its versions
+  (`hustleops.domain.history.Kept`).
+- Every moment is given by whoever calls, with its time zone: the store has no clock of its own.
+- The store refuses with a `ValueError`, before it writes anything, an answer that names an identifier
+  twice or holds the posting of another company or source.
+- An adapter that cannot do what it is asked raises a `StoreError` (`hustleops.domain.errors`), never
+  the error of its driver, and never with the address of the database, which carries a password.
+
+| Error | Raised when | What follows |
+| --- | --- | --- |
+| `StoreUnavailableError` | the database cannot be reached, or its address is not one | a database to start, or an address to correct |
+| `SchemaBehindError` | the database has not been given every migration of the package | `hustleops migrate` |
+| `SchemaDiffersError` | the database holds a migration the package does not have, or one whose text changed | a newer package to install, or a migration that was edited to put back |
+| `StoreError` | the database refused a statement | nothing was kept of the answer; the reason is the one PostgreSQL gave |
+
+The adapter is `hustleops.adapters.postgres.store.PostgresStore`, opened with
+`PostgresStore.open(url=...)`, which refuses a database that is behind. The tests have a second one,
+`MemoryStore` in `tests/fakes.py`, and run the tests of the port on both.
+
+### The migrations
+
+A migration is a SQL file of the package, `src/hustleops/adapters/postgres/migrations/NNNN_a_few_words.sql`,
+and `hustleops migrate` applies the ones the database of `HUSTLEOPS_DATABASE_URL` does not have yet, in
+their order ([ADR-0023](adr/0023-migrations-are-sql-files-applied-in-order.md)).
+
+```console
+$ hustleops migrate
+applied 0001_companies_postings_and_runs
+the schema is up to date: 1 of 1 migrations, 1 applied now
+```
+
+- Each migration runs in one transaction with the row that remembers it; a lock of the database keeps
+  two `migrate` from running at once.
+- A migration is never changed once it was applied: the next one corrects it.
+- Nothing else changes the schema. A command that needs the store stops on a database that is behind,
+  and names this command.
+- The command answers `0` when the schema is up to date, `2` when the variable is not set, `3` when the
+  database cannot be reached or refuses.
+
+### The database of a developer and of the tests
+
+[`compose.yaml`](../compose.yaml) describes one PostgreSQL 18, pinned by the digest of its image, that
+listens on `127.0.0.1:54320` only ([ADR-0025](adr/0025-the-store-is-tested-on-a-real-postgresql.md)).
+`make db` starts it and applies the migrations; `make db-stop` stops it, and its volume keeps what it
+holds. CI runs the same image as a service container of the Test job.
+
+The tests of the store run against that server and never against a database that was there before
+them: they create each database they use, under a name drawn at random, and drop it. Without a server
+they are skipped on a laptop, with the command that starts one, and fail in CI.
 
 ## 🧪 Evaluation and cost
 
@@ -382,6 +482,9 @@ Everything about the person is configuration, and none of it is in the repositor
 - **The tokens.** Each is optional until a step needs it, and none is ever printed: a token shows as
   stars in a message, a log or a traceback. The package reads no `.env` file by itself:
   `uv run --env-file .env`, or Docker Compose, gives it its environment.
+- **The database.** `HUSTLEOPS_DATABASE_URL` is written
+  `postgresql://<user>:<password>@<host>:<port>/<database>`. An error that speaks of the database
+  never shows it, and hides the password in what the driver says.
 
 | Variable | Holds |
 | --- | --- |
@@ -401,20 +504,29 @@ Everything about the person is configuration, and none of it is in the repositor
 │   │   ├── posting.py                      a posting as collected, and its content hash
 │   │   ├── watchlist.py                    the companies to watch: their connectors and settings
 │   │   ├── profile.py                      what one person wants, refuses, and has done
-│   │   └── errors.py                       the errors of a source, each with a name
+│   │   ├── history.py                      what is kept of a posting: its versions, and the figures
+│   │   │                                   of an answer
+│   │   └── errors.py                       the errors of a source and of the store, each with a name
 │   ├── ports/                              what the domain asks of the outside world
-│   │   └── source.py                       the port a connector implements
+│   │   ├── source.py                       the port a connector implements
+│   │   └── store.py                        the port of whatever keeps the postings and the runs
 │   ├── adapters/                           how the package speaks to the outside world
 │   │   ├── http_client.py                  the one HTTP client of the connectors, and its manners
-│   │   └── sources/                        the connectors, and the registry that names them
-│   │       ├── connector.py                what every connector is: a name, its settings, the port
-│   │       ├── reading.py                  what the connectors share: a status or an answer that
-│   │       │                               cannot be read becomes an error of the domain
-│   │       ├── greenhouse.py               the Job Board API of Greenhouse
-│   │       ├── lever.py                    the Postings API of Lever
-│   │       └── ashby.py                    the posting API of Ashby
+│   │   ├── sources/                        the connectors, and the registry that names them
+│   │   │   ├── connector.py                what every connector is: a name, its settings, the port
+│   │   │   ├── reading.py                  what the connectors share: a status or an answer that
+│   │   │   │                               cannot be read becomes an error of the domain
+│   │   │   ├── greenhouse.py               the Job Board API of Greenhouse
+│   │   │   ├── lever.py                    the Postings API of Lever
+│   │   │   └── ashby.py                    the posting API of Ashby
+│   │   └── postgres/                       the store on PostgreSQL, in plain SQL
+│   │       ├── connection.py               a connection, and an address that is never shown
+│   │       ├── schema.py                   the migrations: which are waiting, and how one is applied
+│   │       ├── store.py                    the adapter of the port
+│   │       └── migrations/                 the SQL files, numbered, that make the schema
 │   ├── settings.py                         the tokens of the environment, and the two private files
-│   ├── cli.py                              the command line: its options, its entry point
+│   ├── cli.py                              the command line: its options, its commands, its
+│   │                                       entry point
 │   ├── __main__.py                         python -m hustleops
 │   ├── __init__.py                         the version, read from the installed package
 │   └── py.typed                            the package ships its types
@@ -428,9 +540,13 @@ Everything about the person is configuration, and none of it is in the repositor
 ├── tests/                                  pytest suite: the package, its layers and its examples, the
 │   │                                       tools, the Makefile, the hooks, the workflows, the rulesets,
 │   │                                       the templates, the documents, the social preview
-│   ├── conftest.py                         what holds for every test: none of them calls the network
+│   ├── conftest.py                         what holds for every test: none of them calls the network,
+│   │                                       and the ones that need a database get one of their own
+│   ├── database.py                         the PostgreSQL of the tests: where it is, and the databases
+│   │                                       they create and drop
 │   ├── fakes.py                            what the tests give in place of the world: a source and a
-│   │                                       network that answer from a script, a clock that does not wait
+│   │                                       network that answer from a script, a clock that does not
+│   │                                       wait, a store in memory
 │   └── answers/                            the invented answers of the sources: a folder per connector,
 │                                           a file per case
 ├── conf/
@@ -443,6 +559,7 @@ Everything about the person is configuration, and none of it is in the repositor
 ├── .github/                                workflows, rulesets, Dependabot, issue forms, PR template,
 │                                           CODEOWNERS
 ├── Makefile                                developer entry point (`make help`)
+├── compose.yaml                            the PostgreSQL of a developer, started by `make db`
 ├── README.md                               what the project is, how it works, where it stands
 ├── CONTRIBUTING.md                         the manual of the repository: setup, checks, rules, releases
 ├── CHANGELOG.md                            the history of the versions: a release takes its notes from it
@@ -459,11 +576,12 @@ Everything about the person is configuration, and none of it is in the repositor
 
 The package is laid out in layers, with the domain in the middle and the outside world at the edges
 ([ADR-0012](adr/0012-a-package-in-layers.md)). `domain/` holds typed objects and rules that do no input
-or output; `ports/` says what the domain asks of a source, and later of a model, a store, a notifier and
-a tracker. `settings.py` stands at the edge: it reads the environment and the private files, and hands
+or output; `ports/` says what the domain asks of a source and of a store, and later of a model, a
+notifier and a tracker. `settings.py` stands at the edge: it reads the environment and the private files, and hands
 the domain its typed objects, and holds the watchlist to the connectors of the package. `adapters/`
-holds what speaks to the outside world: today the HTTP client and the connectors of three sources, then
-those of the other sources and an adapter for Claude, PostgreSQL, Telegram and Notion.
+holds what speaks to the outside world: today the HTTP client, the connectors of three sources and the
+store on PostgreSQL, then the connectors of the other sources and an adapter for Claude, Telegram and
+Notion.
 The next layers arrive with the pipeline: the agents and their tools, and the steps of the pipeline.
 The imports point inward: the domain imports nothing else of the package, a port only the domain, an
 adapter the two of them, and a test fails when one of them points outward.
@@ -478,6 +596,7 @@ the link check:
 | Area | Tools |
 | --- | --- |
 | Python | Ruff (lint and format) and ty (types), with the rules of the maintainer's uv template, kept whole: typed signatures everywhere; pytest on Python 3.12, 3.13 and 3.14, with branch coverage of `src/` and `tools/` in the summary of a run; pytest also reads the imports of the domain, of the ports and of the adapters: none points outward; a fixture refuses, for every test, to open a connection or to look up a name |
+| Database | the store is tested against a real PostgreSQL, the image of `compose.yaml` on a laptop and in CI, in databases the tests create and drop; the tests of the port also run on the store in memory the other tests use; pytest compares the image, the port and the address that `compose.yaml`, the workflow, the Makefile and `.env.example` name; check-jsonschema reads `compose.yaml` against the Compose specification |
 | Package | the wheel and the source archive are built on every pull request, and the wheel is installed alone and its command run: a file left out of the wheel fails there, not at a user's; pytest builds both from a folder that holds files git ignores, and fails when one of them is carried |
 | Markdown | markdownlint-cli2, pytest (links between the files of the repository, anchors as GitHub writes them, the index of the decision records), lychee (every address, on pull requests and weekly) |
 | Social preview | pytest reads the committed images (size, weight) and their page: its texts are those of the README, a colour is written in a palette only, each text has a contrast of 4.5:1 or more in both themes |
@@ -495,17 +614,18 @@ flowchart LR
     PUSH["push to main"] --> CI
     TAG["tag vX.Y.Z"] --> REL["Release: jobs of CI → wheel and archive → attest → GitHub release"]
     WEEK["weekly"] --> LINKS["Links: lychee"]
-    MONTH["1st and 15th"] --> DEP["Dependabot: actions · uv · pre-commit"]
+    MONTH["1st and 15th"] --> DEP["Dependabot: actions · uv · pre-commit · compose"]
 ```
 
 | Workflow | Trigger | Does |
 | --- | --- | --- |
-| `ci.yml` | push to `main`, pull requests, called by `release.yml` | the hooks, the commit messages of the branch, pytest on each supported Python with its coverage, builds the wheel and the source archive, runs the wheel and uploads both as an artifact; its last job, `CI`, is the check the ruleset of `main` requires |
+| `ci.yml` | push to `main`, pull requests, called by `release.yml` | the hooks, the commit messages of the branch, pytest on each supported Python, with a PostgreSQL beside it and its coverage, builds the wheel and the source archive, runs the wheel and uploads both as an artifact; its last job, `CI`, is the check the ruleset of `main` requires |
 | `release.yml` | tag `vX.Y.Z` | runs the jobs of `ci.yml` on the tagged commit; when they pass, checks that the tag is the version of `pyproject.toml`, has its notes and is on `main`, then builds the package, attests provenance, publishes the release with the changelog section as notes |
 | `links.yml` | weekly, Markdown pull requests | checks the links and anchors of the documents with lychee, except the addresses `.lychee.toml` leaves out |
 
 **Supply-chain hardening:** every action is pinned to a full commit SHA (Dependabot keeps them current
-with a 7-day cooldown, and GitHub refuses a run that calls an action by tag), `permissions` default to
+with a 7-day cooldown, and GitHub refuses a run that calls an action by tag), the image of PostgreSQL is
+pinned by its digest, `permissions` default to
 none and each job asks only for what it needs, checkouts do not persist credentials, the job that
 publishes does not use caches, uv installs the versions of `uv.lock` only (`UV_LOCKED`), a `run` step fails
 when a command of a pipe fails, `release.yml` calls `ci.yml` as the file of the running commit (`$/`),
