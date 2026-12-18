@@ -17,6 +17,7 @@ it brings (✅) and costs (⚠️). [ADR-0001](0001-record-architecture-decision
 | [ADR-0009](0009-a-server-with-docker-compose.md) | A server with Docker Compose | Accepted |
 | [ADR-0010](0010-public-apache-2-0-and-pypi.md) | A public repository, Apache-2.0, on PyPI from the first working release | Accepted |
 | [ADR-0011](0011-typed-objects-are-pydantic-models.md) | Typed objects are pydantic models | Accepted |
+| [ADR-0012](0012-a-package-in-layers.md) | A package in layers, the domain in the middle | Accepted |
 
 ## 📝 Add a record
 
