@@ -113,6 +113,9 @@ person is committed, and none is pasted into an issue or a pull request.
 | The cases every connector has | `usual`, `empty`, `unknown-company`, `no-place` |
 | The status of the answer, and the address it is expected at | the test that gives the answer to the client |
 | The script that answers in place of the network, and the clock that counts the waits | `Script`, `Clock` and `a_client` in `tests/fakes.py` |
+| A connector on that script, the company of the example it is asked for, and the body of a recorded answer | `a_connector`, `example_company` and `recorded` in `tests/fakes.py` |
+| What every connector owes the port, checked for each one of the registry | `tests/test_connectors.py` |
+| Which key of a source becomes which field | `tests/test_<connector>.py` |
 
 To record an answer, or to renew one after a source changed its shape:
 
