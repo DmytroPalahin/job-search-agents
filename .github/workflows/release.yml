@@ -1,0 +1,95 @@
+name: Release
+
+# A tag vX.Y.Z publishes a release: the wheel and the source archive of the tagged commit,
+# with the section of CHANGELOG.md as notes. The checks of CI run on that commit first, and
+# nothing is published when one of them fails. A release tag is never moved or deleted
+# (.github/rulesets/release-tags.json): a release that failed is fixed by the next version.
+#
+# The package is not sent to PyPI yet: it will be from the first release that collects
+# postings, by a job of its own with Trusted Publishing.
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions: {} # each job asks for what it needs
+
+defaults:
+  run:
+    shell: bash # bash -eo pipefail: a command that fails inside a pipe fails its step
+
+env:
+  UV_LOCKED: "1" # uv uses the versions of uv.lock and fails if it is out of date
+
+concurrency:
+  # not "release-…": ci.yml, called below, takes the group "Release-<ref>" (see its comment)
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false # a release that started is never interrupted
+
+jobs:
+  checks:
+    name: Checks
+    uses: $/.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  release:
+    name: Publish the release
+    needs: checks # no release when a check of CI failed
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # create the release
+      id-token: write # sign the provenance attestation
+      attestations: write # store the provenance attestation
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the whole history: the tag must be on a commit of main
+          persist-credentials: false # the token of the run does not stay in .git/config
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false # no cache in a job that publishes: nothing comes from an earlier run
+
+      - name: Install the Python environment
+        run: uv sync
+
+      # A tag cannot be moved or deleted (ruleset "release tags"): one that names another
+      # version than pyproject.toml, has no notes or is not on main must publish nothing.
+      - name: The tag is the version of the project, has its notes and is on main
+        env:
+          TAG: ${{ github.ref_name }}
+        run: make release-check VERSION="${TAG#v}"
+
+      - name: Release notes from CHANGELOG.md
+        env:
+          TAG: ${{ github.ref_name }}
+        run: make notes VERSION="${TAG#v}" > "$RUNNER_TEMP/notes.md"
+
+      - name: Build the wheel and the source archive
+        run: make build
+
+      # A signed statement that these files were built by this workflow from this commit:
+      # `gh attestation verify <file> --repo <owner>/<repo>` checks a downloaded file.
+      - name: Attest the provenance of the wheel and of the source archive
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+
+      # `gh`, the GitHub CLI of the runner, publishes the release. With files, gh creates a
+      # draft, uploads them, then publishes it: a failed upload leaves no release. It refuses
+      # a tag that already has a release.
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # --verify-tag: gh stops when the tag is not on GitHub, and never creates one
+          gh release create "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "HustleOps $TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --verify-tag
