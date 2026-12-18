@@ -7,7 +7,8 @@ answer in another shape. A connector keeps what is particular to its source: the
 address, where the postings are in the answer, and which key becomes which field.
 
 An answer is read strictly (ADR-0020): one posting that cannot be read refuses the
-whole answer, so that no posting is lost without a word.
+whole answer, so that no posting is lost without a word. So does an answer that names
+an identifier twice: nobody can say which of the two is the posting.
 """
 
 from collections.abc import Generator, Mapping, Sequence
@@ -29,6 +30,7 @@ from hustleops.domain.errors import (
     UnexpectedAnswerError,
     UnknownCompanyError,
 )
+from hustleops.domain.posting import Posting
 from hustleops.domain.value import Value
 from hustleops.domain.watchlist import Company
 
@@ -175,6 +177,24 @@ class Reading:
                 else f"posting {position}"
             )
             raise self.unexpected(reason=f"{which}: {said(error=error)}") from error
+
+    def whole(self, *, postings: Sequence[Posting]) -> Sequence[Posting]:
+        """The postings of an answer, once each of them has an identifier of its own.
+
+        A posting is known from one run to the next by its identifier at the source:
+        an answer that gives one to two postings is refused, and says which ones.
+        """
+        first: dict[str, int] = {}
+        for position, posting in enumerate(postings, start=1):
+            if posting.source_id in first:
+                raise self.unexpected(
+                    reason=(
+                        f"postings {first[posting.source_id]} and {position} have "
+                        f"the same identifier ({posting.source_id})"
+                    )
+                )
+            first[posting.source_id] = position
+        return postings
 
     def unexpected(self, *, reason: str) -> UnexpectedAnswerError:
         """The error of an answer the connector does not read."""
