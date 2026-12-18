@@ -7,6 +7,18 @@
 #               written once in the file
 #   connector   the kind of source that publishes its postings
 #   settings    what the connector needs to find the company at that source
+#
+# The connectors, and what each one asks for: the name is the last part of the address
+# of the job board of the company.
+#
+#   greenhouse  `board`: acme in https://job-boards.greenhouse.io/acme
+#   lever       `site`: acme in https://jobs.lever.co/acme
+#               `instance`: "eu" when the address is https://jobs.eu.lever.co/acme,
+#               and left out otherwise
+#   ashby       `board`: acme in https://jobs.ashbyhq.com/acme
+#
+# A connector the package does not have, or a setting it does not ask for, is refused
+# when the file is read, with its line.
 
 [[companies]]
 name = "Acme Robotics"

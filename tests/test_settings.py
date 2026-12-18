@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from hustleops.adapters.sources import CONNECTORS
 from hustleops.domain.watchlist import Company, Watchlist
 from hustleops.settings import (
     CONFIG_DIR_VARIABLE,
@@ -379,6 +380,95 @@ def test_a_malformed_profile_is_refused_with_the_line_and_the_reason(
     assert refusals(read=read_profile, text=text, folder=tmp_path) == expected
 
 
+NO_CONNECTOR = (
+    "the package has no connector of this name; it has ashby, greenhouse, lever"
+)
+
+
+@pytest.mark.parametrize(
+    argnames=("text", "expected"),
+    argvalues=[
+        (
+            with_line(WATCHLIST, 4, 'connector = "greenhous"'),
+            [(4, "connector", NO_CONNECTOR)],
+        ),
+        (
+            with_line(WATCHLIST, 5, 'settings = { bord = "acme-robotics-example" }'),
+            [
+                (5, "settings.board", "this key is missing"),
+                (5, "settings.bord", "this key is not known here"),
+            ],
+        ),
+        (
+            with_line(WATCHLIST, 5, "# no settings"),
+            [(2, "settings.board", "this key is missing")],
+        ),
+        (
+            with_line(WATCHLIST, 5, 'settings = { site = "acme-robotics-example" }'),
+            [
+                (5, "settings.board", "this key is missing"),
+                (5, "settings.site", "this key is not known here"),
+            ],
+        ),
+        (
+            with_line(WATCHLIST, 12, 'board = "globex-analytics-example"'),
+            [
+                (11, "site", "this key is missing"),
+                (12, "board", "this key is not known here"),
+            ],
+        ),
+        (
+            WATCHLIST + 'instance = "us"\n',
+            [(13, "instance", "Input should be 'global' or 'eu'")],
+        ),
+        (
+            with_line(
+                with_line(WATCHLIST, 4, 'connector = "workday"'),
+                9,
+                'connector = "Lever"',
+            ),
+            [(4, "connector", NO_CONNECTOR), (9, "connector", NO_CONNECTOR)],
+        ),
+    ],
+    ids=[
+        "a connector the package does not have",
+        "a setting written wrong",
+        "no settings at all",
+        "the settings of another connector",
+        "a setting written wrong, in a table of its own",
+        "an instance Lever does not have",
+        "two companies, two connectors nobody wrote",
+    ],
+)
+def test_a_watchlist_is_held_to_the_connectors_with_the_line_and_the_reason(
+    text: str, expected: list[Refusal], tmp_path: Path
+) -> None:
+    """Said when the file is read, not by a source at the first run."""
+    assert refusals(read=read_watchlist, text=text, folder=tmp_path) == expected
+
+
+def test_a_watchlist_may_say_where_lever_hosts_a_company(tmp_path: Path) -> None:
+    path: Path = tmp_path / "watchlist.toml"
+    path.write_text(data=WATCHLIST + 'instance = "eu"\n', encoding="utf-8")
+    assert read_watchlist(path=path).companies[1].settings == {
+        "site": "globex-analytics-example",
+        "instance": "eu",
+    }
+
+
+def test_a_file_without_the_shape_of_a_watchlist_is_refused_for_its_shape_first(
+    tmp_path: Path,
+) -> None:
+    """The connectors are asked about companies, and there are none to ask about
+    before the file has its shape.
+    """
+    text: str = with_line(WATCHLIST, 4, 'connector = "greenhous"')
+    text = with_line(text, 8, "# no name")
+    assert refusals(read=read_watchlist, text=text, folder=tmp_path) == [
+        (7, "name", "this key is missing")
+    ]
+
+
 def test_every_problem_of_a_file_is_reported_at_once_in_the_order_of_the_file(
     tmp_path: Path,
 ) -> None:
@@ -484,6 +574,25 @@ def test_the_examples_say_that_they_are_invented_and_point_at_no_real_board() ->
         assert company.settings, f"{company.name} has no settings to show"
         for setting in company.settings.values():
             assert setting.endswith("-example"), f"{company.name}: {setting}"
+
+
+def test_the_example_watchlist_shows_every_connector_and_names_its_settings() -> None:
+    """A person learns from the example which sources can be read, and with what."""
+    watchlist: Watchlist = read_watchlist(path=EXAMPLES / "watchlist.toml")
+    assert sorted(company.connector for company in watchlist.companies) == sorted(
+        CONNECTORS
+    )
+    comments: str = "\n".join(
+        line
+        for line in (EXAMPLES / "watchlist.toml")
+        .read_text(encoding="utf-8")
+        .splitlines()
+        if line.startswith("#")
+    )
+    for name, connector in CONNECTORS.items():
+        assert f"  {name} " in comments, f"{name} is not explained"
+        for setting in connector.settings.model_fields:
+            assert f"`{setting}`" in comments, f"{name}: {setting} is not explained"
 
 
 def test_the_example_of_the_environment_names_every_variable_and_no_value() -> None:
