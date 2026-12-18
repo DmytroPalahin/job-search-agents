@@ -1,0 +1,44 @@
+name: 🔌 Job source
+description: A company, a job board or an applicant tracking system whose postings should be collected.
+labels: [enhancement]
+body:
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: The company or the platform, with the address of the page that lists its postings.
+      placeholder: Example Corp, https://careers.example.com/jobs
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Applicant tracking system used by many companies
+        - Job board
+        - Career site of one company
+        - I do not know
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is missed today, that is, the postings this source has and no source already collected gives.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How the postings can be read, such as a public API, a JSON address the page calls or a feed. Leave it empty if you do not know. Sources that forbid automated reading in their terms are not collected.
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: What can be checked once the work is finished, one line per item.
+      placeholder: |
+        - [ ] a connector reads the postings of the source, with a test on a recorded answer
+        - [ ] `docs/ARCHITECTURE.md` lists the source
+        - [ ] `make check` passes

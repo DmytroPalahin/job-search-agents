@@ -1,0 +1,30 @@
+name: 🐛 Bug
+description: Something the package does wrong, such as a posting that is missed or read wrong, a command that fails or a score that makes no sense.
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What happens, and what should happen instead. Paste the command and its output, without anything private (a token, your profile, your list of companies).
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `hustleops --version`, or the commit.
+      placeholder: hustleops 0.1.0
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should change. Leave it empty to report the problem only.
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: What can be checked once the work is finished, one line per item.
+      placeholder: |
+        - [ ] a test reproduces the problem, and passes
+        - [ ] `make check` passes
