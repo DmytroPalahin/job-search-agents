@@ -13,6 +13,7 @@ import pytest
 from hustleops.domain.history import (
     Figures,
     Kept,
+    Streak,
     Version,
     aware,
     refuse_what_cannot_be_kept,
@@ -53,6 +54,39 @@ def test_a_figure_is_never_below_zero_and_never_left_out(name: str) -> None:
     del counts[name]
     with pytest.raises(expected_exception=ValidationError):
         Figures.model_validate(obj=counts)
+
+
+@pytest.mark.parametrize(
+    argnames=("figures", "shown_before"),
+    argvalues=[
+        (Figures(read=7, new=2, changed=1, gone=3, back=1), 7),
+        (Figures(read=4, new=4, changed=0, gone=0, back=0), 0),
+        (Figures(read=0, new=0, changed=0, gone=6, back=0), 6),
+        (Figures(read=5, new=0, changed=5, gone=0, back=0), 5),
+        (Figures(read=3, new=0, changed=0, gone=0, back=3), 0),
+    ],
+    ids=[
+        "a usual answer",
+        "a first answer",
+        "a board that closed",
+        "all changed",
+        "all back",
+    ],
+)
+def test_the_figures_say_how_many_postings_the_source_showed_before(
+    figures: Figures, shown_before: int
+) -> None:
+    """Those of the answer that were already shown, and those it no longer has."""
+    assert figures.shown_before == shown_before
+
+
+def test_a_streak_counts_at_least_one_run_and_may_have_no_last_answer() -> None:
+    assert Streak(runs=3, last_read_at=SEEN).last_read_at == SEEN
+    assert Streak(runs=1).last_read_at is None
+    with pytest.raises(expected_exception=ValidationError):
+        Streak(runs=0)
+    with pytest.raises(expected_exception=ValidationError):
+        Streak(runs=2, last_read_at=SEEN.replace(tzinfo=None))
 
 
 def test_a_kept_posting_is_read_as_its_last_version() -> None:
