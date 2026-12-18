@@ -43,6 +43,9 @@ dev = [
     "ty>=1.1",
 ]
 
+[project.scripts]
+hustleops = "hustleops.cli:main"
+
 [project.urls]
 Repository = "https://github.com/DmytroPalahin/job-search-agents"
 Issues = "https://github.com/DmytroPalahin/job-search-agents/issues"
