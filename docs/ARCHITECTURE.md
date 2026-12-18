@@ -5,15 +5,17 @@ way. For day-to-day contribution steps, see [CONTRIBUTING.md](../CONTRIBUTING.md
 a choice, the [decision records](adr/README.md).
 
 > [!NOTE]
-> The repository holds the foundations today: the package with its command line, the checks, CI/CD and
-> the rules. The sections marked **planned** describe the design the
-> [roadmap](../README.md#-status-and-roadmap) builds; each one is rewritten with the pull request that
-> makes it real.
+> The repository holds the foundations today (the package with its command line, the checks, CI/CD and
+> the rules) and the first types of the pipeline: a posting and the port of a source. The sections
+> marked **planned** describe the design the [roadmap](../README.md#-status-and-roadmap) builds; each
+> one is rewritten with the pull request that makes it real.
 
 | Section | State |
 | --- | --- |
 | [Goals and non-goals](#-goals-and-non-goals) | decided |
-| [Pipeline](#-pipeline), [Agents](#-agents), [Sources](#-sources), [Data](#-data) | planned |
+| [Pipeline](#-pipeline), [Agents](#-agents), [Data](#-data) | planned |
+| [Sources](#-sources): [the posting](#the-posting), [the port](#the-port), [the errors](#the-errors) | in place |
+| [Sources](#-sources): [the connectors](#the-connectors) | planned |
 | [Evaluation and cost](#-evaluation-and-cost), [Delivery](#-delivery), [Deployment](#-deployment) | planned |
 | [Repository layout](#-repository-layout), [Quality gates](#-quality-gates), [CI/CD](#-cicd), [Versioning and releases](#-versioning-and-releases) | in place |
 
@@ -113,6 +115,73 @@ returning nothing: the model works when a source is configured, not each time it
 
 ## 🔌 Sources
 
+A source is read by a connector, and collection knows none of them. It knows one promise, the port of a
+source, and every step after it knows what the promise returns: a posting. The posting, the port and the
+errors are in the package; the connectors are planned.
+
+### The posting
+
+`hustleops.domain.posting.Posting` is one job posting as a source gave it, in the same shape for every
+source. What the source wrote stays as written: turning the text into a seniority, a contract or a
+salary is the work of extraction.
+
+| Field | Holds |
+| --- | --- |
+| `source`, `source_id` | the kind of source, by the name of its connector, and the identifier that source gives the posting |
+| `company` | the company, as the watchlist names it |
+| `title` | the title, as written |
+| `place` | the place as written (`Paris, France`, `Remote - EU`), when the source names one |
+| `url` | the address of the posting, `http` or `https` only: it ends up as a link in a message |
+| `text` | the description as the source wrote it, markup included |
+| `published_at`, `updated_at` | the dates the source gives, each with its time zone |
+| `raw` | the answer of the source for this posting, as it came, as JSON |
+
+- A posting is a pydantic model ([ADR-0011](adr/0011-typed-objects-are-pydantic-models.md)), frozen once
+  built. A field that is missing, empty or unknown is refused where the posting is built, in the
+  connector, and never reaches the store.
+- Its **content hash** says whether it changed since it was last seen: the SHA-256 of the company, the
+  title, the place, the address and the text
+  ([ADR-0014](adr/0014-a-content-hash-of-what-a-person-reads.md)). The dates and the answer as it came
+  stay out of it: a source moves them while the posting says nothing else, and a changed posting is
+  read again by a model.
+
+### The port
+
+`hustleops.ports.source.Source` is what a connector implements: a name, and one question.
+
+```python
+class Source(Protocol):
+    @property
+    def name(self) -> str: ...
+
+    def postings(self, *, company: Company) -> Sequence[Posting]: ...
+```
+
+- `name` is the kind of source: what a company of the watchlist writes as its `connector`, and what a
+  posting carries as its `source`.
+- `postings` returns every posting the source shows for a company at that moment, not only the new
+  ones: a posting missing from the answer has disappeared. Whoever calls decides what is new or
+  changed, with the content hash.
+- A `Company` (`hustleops.domain.watchlist`) is a line of the watchlist: the name of the company, its
+  connector, and the settings the connector needs to find it at the source.
+- The port is a `typing.Protocol` ([ADR-0012](adr/0012-a-package-in-layers.md)) and its method is
+  synchronous ([ADR-0013](adr/0013-a-synchronous-port-for-a-source.md)).
+- The tests give the port a source that answers from a script, `FakeSource` in `tests/fakes.py`.
+
+### The errors
+
+A connector that cannot answer raises one of three errors, never the error of the library it speaks
+through. Each is a `SourceError` (`hustleops.domain.errors`) that names the source, the company and the
+reason.
+
+| Error | Raised when | What follows |
+| --- | --- | --- |
+| `SourceRefusedError` | the source will not serve the request: it asks for a login, forbids, or was asked too often | the connector stops and does not insist |
+| `UnexpectedAnswerError` | the answer has another shape than the one the connector reads | a connector to repair, or settings that point elsewhere |
+| `UnknownCompanyError` | the source has no company under these settings | a watchlist to correct |
+
+### The connectors
+
 **Planned**, in this order ([ADR-0007](adr/0007-public-interfaces-first.md)):
 
 | Order | Kind | Read through | A model is needed |
@@ -123,9 +192,8 @@ returning nothing: the model works when a source is configured, not each time it
 | 4 | Career sites of large companies: Workday, SuccessFactors, a system of their own | the JSON address the site calls, found by the scout agent | to configure, not to read |
 | 5 | Job alerts received by email | the messages of a mailbox | no |
 
-A connector is a small class with one promise: given the settings of a company, return its postings in
-one shape. The settings of every company form the watchlist, a private file; the repository holds an
-example of it.
+A connector is a small class that implements the port for one kind of source. The settings of every
+company form the watchlist, a private file; the repository holds an example of it.
 
 ## 💾 Data
 
@@ -199,6 +267,13 @@ the application, PostgreSQL and a scheduler.
 ```text
 .
 ├── src/hustleops/                          the package
+│   ├── domain/                             the typed objects and their rules: no input, no output
+│   │   ├── value.py                        what every typed object shares, and the kinds of field
+│   │   ├── posting.py                      a posting as collected, and its content hash
+│   │   ├── watchlist.py                    a company to watch: its connector and its settings
+│   │   └── errors.py                       the errors of a source, each with a name
+│   ├── ports/                              what the domain asks of the outside world
+│   │   └── source.py                       the port a connector implements
 │   ├── cli.py                              the command line: its options, its entry point
 │   ├── __main__.py                         python -m hustleops
 │   ├── __init__.py                         the version, read from the installed package
@@ -210,9 +285,10 @@ the application, PostgreSQL and a scheduler.
 │   ├── slug.py                             GitHub-compatible heading anchors
 │   ├── social.py                           the social preview: a screenshot of its page per theme
 │   └── chrome.py                           the browser that draws it
-├── tests/                                  pytest suite: the package, the tools, the Makefile, the hooks,
-│                                           the workflows, the rulesets, the templates, the documents,
-│                                           the social preview
+├── tests/                                  pytest suite: the package and its layers, the tools, the
+│   │                                       Makefile, the hooks, the workflows, the rulesets, the
+│   │                                       templates, the documents, the social preview
+│   └── fakes.py                            what the tests give a port: a source that answers from a script
 ├── docs/
 │   ├── ARCHITECTURE.md                     this document
 │   └── adr/                                the decisions, one record each, and their index
@@ -233,10 +309,13 @@ the application, PostgreSQL and a scheduler.
 └── .markdownlint-cli2.yaml, .lychee.toml   the Markdown rules; the addresses the link check leaves out
 ```
 
-The package will grow along the pipeline, with the domain in the middle and the outside world at the
-edges: typed objects and rules that do no input or output; ports that say what the domain asks of a
-model, a store, a notifier and a source; adapters that speak to Claude, PostgreSQL, Telegram, Notion and
-each kind of source; the agents and their tools; the steps of the pipeline; the command line.
+The package is laid out in layers, with the domain in the middle and the outside world at the edges
+([ADR-0012](adr/0012-a-package-in-layers.md)). `domain/` holds typed objects and rules that do no input
+or output; `ports/` says what the domain asks of a source, and later of a model, a store, a notifier and
+a tracker. The next layers arrive with the pipeline: adapters that speak to each kind of source, to
+Claude, PostgreSQL, Telegram and Notion; the agents and their tools; the steps of the pipeline. The
+imports point inward: the domain imports nothing else of the package, a port only the domain, and a test
+fails when one of them points outward.
 
 ## 🚦 Quality gates
 
@@ -247,7 +326,7 @@ the link check:
 
 | Area | Tools |
 | --- | --- |
-| Python | Ruff (lint and format) and ty (types), with the rules of the maintainer's uv template, kept whole: typed signatures everywhere; pytest on Python 3.12, 3.13 and 3.14, with branch coverage of `src/` and `tools/` in the summary of a run |
+| Python | Ruff (lint and format) and ty (types), with the rules of the maintainer's uv template, kept whole: typed signatures everywhere; pytest on Python 3.12, 3.13 and 3.14, with branch coverage of `src/` and `tools/` in the summary of a run; pytest also reads the imports of the domain and of the ports: none points outward |
 | Package | the wheel and the source archive are built on every pull request, and the wheel is installed alone and its command run: a file left out of the wheel fails there, not at a user's |
 | Markdown | markdownlint-cli2, pytest (links between the files of the repository, anchors as GitHub writes them, the index of the decision records), lychee (every address, on pull requests and weekly) |
 | Social preview | pytest reads the committed images (size, weight) and their page: its texts are those of the README, a colour is written in a palette only, each text has a contrast of 4.5:1 or more in both themes |

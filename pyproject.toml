@@ -31,7 +31,10 @@ classifiers = [
     "Typing :: Typed",
 ]
 # a dependency is added by the feature that needs it
-dependencies = []
+# pydantic describes every typed object of the package (docs/adr/0011)
+dependencies = [
+    "pydantic>=2.14",
+]
 
 [dependency-groups]
 # the editor uses these same locked versions of ruff and ty

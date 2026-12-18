@@ -32,5 +32,8 @@ configuration may change in a **minor** version; a **patch** version fixes a bug
   in `docs/adr/`.
 - The social preview of the repository: one page, drawn by `make social` into an image per theme, dark
   and light.
+- The first types of the pipeline, in a package laid out in layers: a posting as a source gives it, with
+  a content hash that says whether it changed; the port a connector implements, `Source`; and the errors
+  of a source, each with a name. The package gets its first dependency, pydantic.
 
 [Unreleased]: https://github.com/DmytroPalahin/job-search-agents/commits/main
