@@ -635,3 +635,26 @@ def test_the_summary_says_what_failed_without_the_history_the_store_did_not_give
         "Acme Robotics  greenhouse  not kept: StoreError: the database is gone",
         "total                         0    0        0     0     0",
     ]
+
+
+# the documents
+
+
+def test_the_readme_shows_what_the_command_prints(
+    network: Hosts, database: PostgresStore, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The two runs README.md shows are run here: the first of the example, then the
+    fourth, the second in a row that one source refuses.
+    """
+    shown: list[list[str]] = readme_shows()
+    assert len(shown) == 2
+    assert main(argv=["collect"]) == 0
+    assert printed(capsys)[0] == shown[0] == FIRST_RUN
+    network.clock.time += DAY
+    assert main(argv=["collect"]) == 0
+    network.answer(host=HOSTS["lever"], reply=Reply(status=403))
+    for _ in range(2):
+        network.clock.time += DAY
+        printed(capsys)
+        assert main(argv=["collect"]) == 1
+    assert printed(capsys)[0] == shown[1]
