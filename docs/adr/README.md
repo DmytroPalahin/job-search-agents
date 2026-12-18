@@ -20,6 +20,7 @@ it brings (✅) and costs (⚠️). [ADR-0001](0001-record-architecture-decision
 | [ADR-0012](0012-a-package-in-layers.md) | A package in layers, the domain in the middle | Accepted |
 | [ADR-0013](0013-a-synchronous-port-for-a-source.md) | A synchronous port for a source | Accepted |
 | [ADR-0014](0014-a-content-hash-of-what-a-person-reads.md) | A content hash of what a person reads | Accepted |
+| [ADR-0015](0015-private-files-in-toml-in-conf-local.md) | Private files in TOML, in conf/local | Accepted |
 
 ## 📝 Add a record
 
