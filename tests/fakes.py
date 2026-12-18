@@ -15,7 +15,14 @@ import httpx2
 
 from hustleops.adapters.http_client import HttpClient
 from hustleops.adapters.sources import CONNECTORS
-from hustleops.domain.errors import SourceError, UnknownCompanyError
+from hustleops.domain.errors import SourceError, StoreError, UnknownCompanyError
+from hustleops.domain.history import (
+    Figures,
+    Kept,
+    Version,
+    aware,
+    refuse_what_cannot_be_kept,
+)
 from hustleops.domain.posting import Posting
 from hustleops.domain.watchlist import Company
 from hustleops.settings import read_watchlist
@@ -201,3 +208,128 @@ def a_connector(
     """
     client, script, clock = a_client(*replies)
     return CONNECTORS[name](client=client), script, clock
+
+
+# a company in the store: its name, its connector and its settings
+type Watched = tuple[str, str, tuple[tuple[str, str], ...]]
+
+
+class KeptRun:
+    """A run, as the store in memory keeps it."""
+
+    def __init__(self, *, started_at: datetime) -> None:
+        self.started_at: datetime = started_at
+        self.finished_at: datetime | None = None
+        # for each company the run read: the figures of its answer, or the error
+        # that stood in its place
+        self.outcomes: dict[Watched, Figures | SourceError] = {}
+
+
+class MemoryStore:
+    """A store that keeps everything in memory, by the rules of the port.
+
+    The tests of the port run on it and on PostgreSQL alike (`tests/test_store.py`):
+    what holds for one holds for the other. A test that needs a store and no
+    database takes this one.
+    """
+
+    def __init__(self) -> None:
+        # the runs by their number, and what is kept for each company
+        self.runs: dict[int, KeptRun] = {}
+        self.postings: dict[Watched, dict[str, Kept]] = {}
+
+    @staticmethod
+    def watched(*, company: Company) -> Watched:
+        return (
+            company.name,
+            company.connector,
+            tuple(sorted(company.settings.items())),
+        )
+
+    def run(self, *, number: int) -> KeptRun:
+        if number not in self.runs:
+            raise StoreError(reason=f"there is no run {number}")
+        return self.runs[number]
+
+    def start_run(self, *, at: datetime) -> int:
+        aware(at=at)
+        number: int = len(self.runs) + 1
+        self.runs[number] = KeptRun(started_at=at)
+        return number
+
+    def finish_run(self, *, run: int, at: datetime) -> None:
+        aware(at=at)
+        self.run(number=run).finished_at = at
+
+    def outcome(
+        self, *, run: int, company: Company, outcome: Figures | SourceError
+    ) -> None:
+        """Keep what a run did with a company: once, as a table would."""
+        kept: KeptRun = self.run(number=run)
+        watched: Watched = self.watched(company=company)
+        if watched in kept.outcomes:
+            raise StoreError(reason=f"run {run} already read {company.name}")
+        kept.outcomes[watched] = outcome
+
+    def keep(
+        self, *, run: int, company: Company, postings: Sequence[Posting], at: datetime
+    ) -> Figures:
+        refuse_what_cannot_be_kept(company=company, postings=postings, at=at)
+        self.run(number=run)
+        before: dict[str, Kept] = self.postings.get(self.watched(company=company), {})
+        after: dict[str, Kept] = dict(before)
+        new = changed = back = 0
+        for posting in postings:
+            known: Kept | None = before.get(posting.source_id)
+            if known is None:
+                first: Version = Version(
+                    number=1, posting=posting, first_seen_at=at, last_seen_at=at
+                )
+                after[posting.source_id] = Kept(
+                    source_id=posting.source_id,
+                    first_seen_at=at,
+                    last_seen_at=at,
+                    versions=(first,),
+                )
+                new += 1
+                continue
+            last: Version = known.versions[-1]
+            if known.gone_at is not None:
+                back += 1
+            if last.posting.content_hash == posting.content_hash:
+                seen: Version = last.model_copy(update={"last_seen_at": at})
+                versions: tuple[Version, ...] = (*known.versions[:-1], seen)
+            else:
+                following: Version = Version(
+                    number=last.number + 1,
+                    posting=posting,
+                    first_seen_at=at,
+                    last_seen_at=at,
+                )
+                versions = (*known.versions, following)
+                changed += 1
+            after[posting.source_id] = known.model_copy(
+                update={"last_seen_at": at, "gone_at": None, "versions": versions}
+            )
+        shown: set[str] = {posting.source_id for posting in postings}
+        gone: int = 0
+        for source_id, known in before.items():
+            if source_id not in shown and known.gone_at is None:
+                after[source_id] = known.model_copy(update={"gone_at": at})
+                gone += 1
+        figures: Figures = Figures(
+            read=len(postings), new=new, changed=changed, gone=gone, back=back
+        )
+        # the answer is kept whole or not at all: nothing was written until here
+        self.outcome(run=run, company=company, outcome=figures)
+        self.postings[self.watched(company=company)] = after
+        return figures
+
+    def keep_failure(
+        self, *, run: int, company: Company, error: SourceError, at: datetime
+    ) -> None:
+        aware(at=at)
+        self.outcome(run=run, company=company, outcome=error)
+
+    def kept(self, *, company: Company) -> Sequence[Kept]:
+        return list(self.postings.get(self.watched(company=company), {}).values())
