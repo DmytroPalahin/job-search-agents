@@ -102,9 +102,10 @@ The rules the design follows:
 ## 🚧 Status and roadmap
 
 > [!NOTE]
-> The project is at its beginning. The package installs and prints its version, and holds the
-> connectors of Greenhouse, Lever and Ashby, which no command runs yet; the pipeline above is the
-> design the roadmap builds, one milestone at a time.
+> The project is at its beginning. The package installs and prints its version, holds the
+> connectors of Greenhouse, Lever and Ashby, and a store that keeps the postings and their history in
+> PostgreSQL; no command collects yet. The pipeline above is the design the roadmap builds, one
+> milestone at a time.
 
 | # | Milestone | What it brings | State |
 | :---: | --- | --- | --- |
@@ -124,14 +125,26 @@ GitHub are the live version of this table; [CHANGELOG.md](CHANGELOG.md) lists wh
 
 ## ⚡ Quick start
 
-Requirements: [uv](https://docs.astral.sh/uv/), Git and GNU Make. uv installs Python and every dependency.
+Requirements: [uv](https://docs.astral.sh/uv/), Git and GNU Make; Docker for the database. uv installs
+Python and every dependency.
 
 ```bash
 git clone https://github.com/DmytroPalahin/job-search-agents.git
 cd job-search-agents
 make setup                                       # the Python environment and the Git hooks
 uv run hustleops --version                       # the command line of the package
+make db                                          # a PostgreSQL in Docker, with the schema of the package
 make check                                       # what CI runs: the hooks, the commit messages, the tests
+```
+
+`make db` starts the database of [`compose.yaml`](compose.yaml) on `127.0.0.1:54320` and applies the
+migrations; `make db-stop` stops it and keeps what it holds. A database of your own gets its schema from
+`hustleops migrate`, which reads its address in `HUSTLEOPS_DATABASE_URL`:
+
+```console
+$ uv run --env-file .env hustleops migrate
+applied 0001_companies_postings_and_runs
+the schema is up to date: 1 of 1 migrations, 1 applied now
 ```
 
 The package is not on PyPI yet: it will be from the first release that collects postings.
@@ -160,7 +173,9 @@ cp .env.example .env                             # then give a token its value: 
 - `HUSTLEOPS_CONFIG_DIR` names another folder than `conf/local` for the two files.
 - A token is never printed, and the package reads no `.env` by itself: `uv run --env-file .env hustleops`
   gives it its environment.
-- No command reads these files yet: the first one is `hustleops collect`, with the milestone it closes.
+- `HUSTLEOPS_DATABASE_URL` is the address of the database, written
+  `postgresql://<user>:<password>@<host>:<port>/<database>`; no message shows its password.
+- No command reads the two files yet: the first one is `hustleops collect`, with the milestone it closes.
 
 ## 📁 Repository
 
@@ -173,6 +188,7 @@ cp .env.example .env                             # then give a token its value: 
 ├── docs/              the architecture, and one record per decision
 ├── social-preview/    the image a shared link shows: its page, and one PNG per theme
 ├── .github/           workflows, rulesets, Dependabot, issue forms, pull request template
+├── compose.yaml       the PostgreSQL of a developer: make db
 └── Makefile           one command per task: make help
 ```
 
