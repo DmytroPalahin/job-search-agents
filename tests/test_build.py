@@ -20,6 +20,7 @@ import zipfile
 
 import pytest
 
+from hustleops.adapters.postgres.schema import migrations
 from tools import ROOT
 
 UV: str | None = shutil.which(cmd="uv")
@@ -119,6 +120,12 @@ def test_a_wheel_holds_the_files_of_the_package_and_nothing_else(
     carried: set[str] = {name for name in members if not name.startswith(information)}
     assert carried == files_of_the_package(copy=copy)
     assert f"{PACKAGE}/py.typed" in carried
+    # the migrations are files that are not Python: the store of an installed package
+    # reads them from the package (ADR-0023)
+    assert [name for name in carried if name.endswith(".sql")] == [
+        f"{PACKAGE}/adapters/postgres/migrations/{migration.name}.sql"
+        for migration in migrations()
+    ]
     assert {name.removeprefix(information) for name in members - carried} == {
         "METADATA",
         "RECORD",
