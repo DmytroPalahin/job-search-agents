@@ -7,10 +7,12 @@ them.
 """
 
 from collections.abc import Mapping
+from typing import Annotated
 
-from pydantic import Field
+from pydantic import AfterValidator, Field, field_validator
+from pydantic_core import PydanticCustomError
 
-from hustleops.domain.value import Name, Value
+from hustleops.domain.value import Name, Value, at_least_one
 
 
 class Company(Value):
@@ -23,3 +25,30 @@ class Company(Value):
     connector: Name
     # what the connector needs to find the company at the source: `{"board": "acme"}`
     settings: Mapping[str, Name] = Field(default_factory=dict)
+
+
+class Watchlist(Value):
+    """Every company that is watched: what a run of collection goes through."""
+
+    companies: Annotated[tuple[Company, ...], AfterValidator(at_least_one)]
+
+    @field_validator("companies")
+    @classmethod
+    def no_company_twice(cls, companies: tuple[Company, ...]) -> tuple[Company, ...]:
+        """Refuse a name written twice, whatever its capitals.
+
+        A posting carries the name of its company: two companies under one name
+        would share their postings. The error says which item repeats a name, so
+        that whoever reads the file can point at its line.
+        """
+        first: dict[str, int] = {}
+        for item, company in enumerate(companies):
+            name: str = company.name.casefold()
+            if name in first:
+                raise PydanticCustomError(
+                    "company_twice",
+                    "{name} is already the name of company {first}",
+                    {"name": company.name, "first": first[name] + 1, "item": item},
+                )
+            first[name] = item
+        return companies

@@ -5,10 +5,11 @@ written here once, so that a posting and a line of the watchlist refuse the same
 mistakes in the same words: a name that is empty, an address nobody could open.
 """
 
-from typing import Annotated
+from typing import Annotated, Any
 from urllib.parse import SplitResult, urlsplit
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
+from pydantic_core import PydanticCustomError
 
 
 class Value(BaseModel):
@@ -31,6 +32,18 @@ def http_address(value: str) -> str:
     if parts.scheme not in {"http", "https"} or not parts.netloc:
         raise ValueError("an address starts with http:// or https:// and names a host")
     return value
+
+
+def at_least_one(items: tuple[Any, ...]) -> tuple[Any, ...]:
+    """Refuse a list with nothing in it, once each of its items was accepted.
+
+    It is a rule of its own and not a length of the field: pydantic counts the items
+    it accepted, and a list whose only item is wrong would be refused twice, for the
+    item and for being empty.
+    """
+    if not items:
+        raise PydanticCustomError("nothing_listed", "at least one is needed")
+    return items
 
 
 # a word or a few that name something: a company, a title, a connector; the spaces
