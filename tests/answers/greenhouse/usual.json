@@ -1,0 +1,103 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/acme-robotics-example/jobs/4012001?gh_jid=4012001",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 3660411,
+      "location": {
+        "name": "Lyon, France"
+      },
+      "metadata": null,
+      "id": 4012001,
+      "updated_at": "2026-12-10T14:00:00-05:00",
+      "requisition_id": "2026 - 114",
+      "title": "Backend Engineer, Fleet Telemetry",
+      "company_name": "Acme Robotics",
+      "first_published": "2026-12-01T09:30:00-05:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;Acme Robotics builds robots that sort parcels.&lt;/p&gt;&lt;/div&gt;&lt;p&gt;Robots report what they do. You build what listens&amp;nbsp;&amp;amp; keeps the fleet moving.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Python and PostgreSQL&lt;/li&gt;&lt;li&gt;A team of five, in Lyon&lt;/li&gt;&lt;/ul&gt;&lt;div class=&quot;content-conclusion&quot;&gt;&lt;p&gt;We answer every application.&lt;/p&gt;&lt;/div&gt;",
+      "departments": [
+        {
+          "id": 501201,
+          "name": "Engineering",
+          "child_ids": [],
+          "parent_id": 501200
+        }
+      ],
+      "offices": [
+        {
+          "id": 77101,
+          "name": "Lyon",
+          "location": null,
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "ai_disclaimer": "<p>This hiring process uses software to sort applications. A person reads every application before a decision is taken.</p>",
+      "include_ai_disclaimer": true,
+      "ai_opt_out_request_url": "http://app.greenhouse.io/ai_opt_out_request/job_post/4012001/ai_opt_out"
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/acme-robotics-example/jobs/4012002?gh_jid=4012002",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 3660412,
+      "location": {
+        "name": "Remote - EU"
+      },
+      "metadata": null,
+      "id": 4012002,
+      "updated_at": "2026-12-15T08:45:00-05:00",
+      "requisition_id": "2026 - 117",
+      "title": "Robotics Field Technician",
+      "company_name": "Acme Robotics",
+      "first_published": "2026-11-12T04:05:06-04:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;p&gt;You install our robots at a customer&#39;s warehouse and keep them running.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Travel in Europe, two weeks out of four&lt;/li&gt;&lt;li&gt;French or German&lt;/li&gt;&lt;/ul&gt;",
+      "departments": [
+        {
+          "id": 501305,
+          "name": "Field Operations",
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "offices": [
+        {
+          "id": 77100,
+          "name": "Europe",
+          "location": null,
+          "child_ids": [
+            77101
+          ],
+          "parent_id": null
+        }
+      ],
+      "ai_disclaimer": "<p>This hiring process uses software to sort applications. A person reads every application before a decision is taken.</p>",
+      "include_ai_disclaimer": true,
+      "ai_opt_out_request_url": "http://app.greenhouse.io/ai_opt_out_request/job_post/4012002/ai_opt_out"
+    }
+  ],
+  "meta": {
+    "total": 2
+  }
+}

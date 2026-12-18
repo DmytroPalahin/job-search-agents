@@ -1,0 +1,56 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/acme-robotics-example/jobs/4012003?gh_jid=4012003",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 3660413,
+      "location": {
+        "name": ""
+      },
+      "metadata": null,
+      "id": 4012003,
+      "updated_at": "2026-12-16T11:00:00-05:00",
+      "requisition_id": "2026 - 121",
+      "title": "Deployment Planner",
+      "company_name": "Acme Robotics",
+      "first_published": "2026-12-16T11:00:00-05:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "&lt;p&gt;You plan which robot goes to which customer, and when.&lt;/p&gt;&lt;p&gt;The place of this role is not decided yet.&lt;/p&gt;",
+      "departments": [
+        {
+          "id": 501305,
+          "name": "Field Operations",
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "offices": [
+        {
+          "id": 77100,
+          "name": "Europe",
+          "location": null,
+          "child_ids": [
+            77101
+          ],
+          "parent_id": null
+        }
+      ],
+      "ai_disclaimer": "<p>This hiring process uses software to sort applications. A person reads every application before a decision is taken.</p>",
+      "include_ai_disclaimer": true,
+      "ai_opt_out_request_url": "http://app.greenhouse.io/ai_opt_out_request/job_post/4012003/ai_opt_out"
+    }
+  ],
+  "meta": {
+    "total": 1
+  }
+}

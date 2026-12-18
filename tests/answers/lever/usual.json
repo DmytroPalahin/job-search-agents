@@ -1,0 +1,70 @@
+[
+  {
+    "additional": "<div>Read how we work at <a href=\"https://globex-analytics.example/handbook\">our handbook</a>.</div>",
+    "additionalPlain": "Read how we work at our handbook.",
+    "categories": {
+      "commitment": "Full-time",
+      "department": "Engineering",
+      "location": "Paris, France",
+      "team": "Data Platform",
+      "allLocations": [
+        "Paris, France"
+      ]
+    },
+    "createdAt": 1796117400000,
+    "descriptionPlain": "Globex Analytics turns the receipts of shops into forecasts.You build the pipelines that carry the data of four hundred shops, every night.",
+    "description": "<div><b>Globex Analytics</b> turns the receipts of shops into forecasts.</div><div>You build the pipelines that carry the data of four hundred shops, every night.</div><div><br></div>",
+    "id": "5b1f0c2e-7a34-4d19-9c61-2e8f4a6b7d10",
+    "lists": [
+      {
+        "text": "What you will do",
+        "content": "\n<li>Write pipelines in Python and SQL</li><li>Keep them cheap to run</li>"
+      },
+      {
+        "text": "Skills & habits",
+        "content": "<li>Three years with a warehouse</li><li>Tests before a release</li>"
+      }
+    ],
+    "salaryRange": {
+      "min": 52000,
+      "max": 68000,
+      "currency": "EUR",
+      "interval": "per-year-salary"
+    },
+    "text": "Data Engineer",
+    "country": "FR",
+    "workplaceType": "hybrid",
+    "opening": "<div><b>Globex Analytics</b> turns the receipts of shops into forecasts.</div>",
+    "openingPlain": "Globex Analytics turns the receipts of shops into forecasts.",
+    "descriptionBody": "<div>You build the pipelines that carry the data of four hundred shops, every night.</div><div><br></div>",
+    "descriptionBodyPlain": "You build the pipelines that carry the data of four hundred shops, every night.",
+    "hostedUrl": "https://jobs.lever.co/globex-analytics-example/5b1f0c2e-7a34-4d19-9c61-2e8f4a6b7d10",
+    "applyUrl": "https://jobs.lever.co/globex-analytics-example/5b1f0c2e-7a34-4d19-9c61-2e8f4a6b7d10/apply"
+  },
+  {
+    "additional": "",
+    "additionalPlain": "",
+    "categories": {
+      "location": "Berlin, Germany",
+      "team": "Customers",
+      "allLocations": [
+        "Berlin, Germany",
+        "Paris, France"
+      ]
+    },
+    "createdAt": 1793714706000,
+    "descriptionPlain": "You sit with a customer until its forecast is one it trusts.",
+    "description": "<div>You sit with a customer until its forecast is one it trusts.</div>",
+    "id": "c93a7e54-18b2-4f06-a5d7-90e1b2c3d4f5",
+    "lists": [],
+    "text": "Analytics Consultant",
+    "country": "DE",
+    "workplaceType": "unspecified",
+    "opening": "",
+    "openingPlain": "",
+    "descriptionBody": "<div>You sit with a customer until its forecast is one it trusts.</div>",
+    "descriptionBodyPlain": "You sit with a customer until its forecast is one it trusts.",
+    "hostedUrl": "https://jobs.lever.co/globex-analytics-example/c93a7e54-18b2-4f06-a5d7-90e1b2c3d4f5",
+    "applyUrl": "https://jobs.lever.co/globex-analytics-example/c93a7e54-18b2-4f06-a5d7-90e1b2c3d4f5/apply"
+  }
+]
