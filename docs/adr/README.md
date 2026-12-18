@@ -19,6 +19,7 @@ it brings (✅) and costs (⚠️). [ADR-0001](0001-record-architecture-decision
 | [ADR-0011](0011-typed-objects-are-pydantic-models.md) | Typed objects are pydantic models | Accepted |
 | [ADR-0012](0012-a-package-in-layers.md) | A package in layers, the domain in the middle | Accepted |
 | [ADR-0013](0013-a-synchronous-port-for-a-source.md) | A synchronous port for a source | Accepted |
+| [ADR-0014](0014-a-content-hash-of-what-a-person-reads.md) | A content hash of what a person reads | Accepted |
 
 ## 📝 Add a record
 
