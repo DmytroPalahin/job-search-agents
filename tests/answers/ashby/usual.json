@@ -1,0 +1,65 @@
+{
+  "jobs": [
+    {
+      "id": "1d4c8a70-52e3-4b96-a1f8-7c0e9d2b3a45",
+      "title": "Site Reliability Engineer",
+      "department": "Engineering",
+      "team": "Platform",
+      "employmentType": "FullTime",
+      "location": "Remote - France",
+      "secondaryLocations": [
+        {
+          "location": "Belgium",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "",
+              "addressCountry": "Belgium",
+              "addressLocality": ""
+            }
+          }
+        }
+      ],
+      "publishedAt": "2026-11-20T08:15:30.123+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "address": {
+        "postalAddress": {
+          "postalCode": "",
+          "addressRegion": "",
+          "addressCountry": "France",
+          "addressLocality": ""
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/initech-cloud-example/1d4c8a70-52e3-4b96-a1f8-7c0e9d2b3a45",
+      "applyUrl": "https://jobs.ashbyhq.com/initech-cloud-example/1d4c8a70-52e3-4b96-a1f8-7c0e9d2b3a45/application",
+      "descriptionHtml": "<p style=\"min-height:1.5em\">Initech Cloud rents out servers by the minute.</p><p style=\"min-height:1.5em\">You keep them answering, <em>also at night</em>.</p><ul><li><p>Linux, and patience</p></li></ul>",
+      "descriptionPlain": "Initech Cloud rents out servers by the minute.\n\nYou keep them answering, also at night.\n\nLinux, and patience"
+    },
+    {
+      "id": "8f2b6e19-c0d4-47a3-9e58-4b1a7d6c5f02",
+      "title": "Solutions Architect",
+      "department": "Sales",
+      "team": "Customers",
+      "employmentType": "FullTime",
+      "location": "Amsterdam",
+      "secondaryLocations": [],
+      "publishedAt": "2026-12-08T13:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "OnSite",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "North Holland",
+          "addressCountry": "Netherlands",
+          "addressLocality": "Amsterdam"
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/initech-cloud-example/8f2b6e19-c0d4-47a3-9e58-4b1a7d6c5f02",
+      "applyUrl": "https://jobs.ashbyhq.com/initech-cloud-example/8f2b6e19-c0d4-47a3-9e58-4b1a7d6c5f02/application",
+      "descriptionHtml": "<p>You draw, with a customer, the servers it will need next year.</p>",
+      "descriptionPlain": "You draw, with a customer, the servers it will need next year."
+    }
+  ],
+  "apiVersion": "1"
+}

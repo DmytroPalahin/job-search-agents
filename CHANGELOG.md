@@ -44,6 +44,13 @@ configuration may change in a **minor** version; a **patch** version fixes a bug
   waits a limited time, asks again up to three times with a growing wait, obeys the `Retry-After` of a
   source up to a minute and leaves a second between two requests to one host. No test calls the
   network: a fixture refuses every connection.
+- The first connectors: Greenhouse, Lever and Ashby, each read at the address it documents for the
+  postings of a company. A company of the watchlist names one of them as its `connector` and gives
+  its settings: `board` for Greenhouse and Ashby, `site` for Lever, with `instance = "eu"` for a
+  company Lever hosts in Europe. A connector the package does not have, or a setting it does not ask
+  for, is refused when the watchlist is read, with its line. An answer with a posting that cannot be
+  read is refused whole, and a source that does not answer has an error of its own,
+  `SourceUnavailableError`. No command runs the connectors yet.
 
 ### Fixed
 

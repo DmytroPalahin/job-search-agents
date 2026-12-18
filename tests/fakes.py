@@ -8,17 +8,23 @@ address here is invented.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import httpx2
 
 from hustleops.adapters.http_client import HttpClient
+from hustleops.adapters.sources import CONNECTORS
 from hustleops.domain.errors import SourceError, UnknownCompanyError
 from hustleops.domain.posting import Posting
 from hustleops.domain.watchlist import Company
+from hustleops.settings import read_watchlist
+from tools import ROOT
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+
+    from hustleops.adapters.sources.connector import Connector
 
 ACME: Company = Company(
     name="Acme Robotics", connector="fake", settings={"board": "acmerobotics"}
@@ -157,3 +163,41 @@ def a_client(*replies: Reply | Exception) -> tuple[HttpClient, Script, Clock]:
         now=clock.now,
     )
     return client, script, clock
+
+
+# the invented answers of the sources, one file per answer (ADR-0018)
+ANSWERS: Path = Path(__file__).parent / "answers"
+
+
+def recorded(*, connector: str, case: str) -> bytes:
+    """The body of an invented answer of a source: `tests/answers/<connector>/<case>`,
+    whatever its extension.
+    """
+    found: list[Path] = sorted((ANSWERS / connector).glob(pattern=f"{case}.*"))
+    assert len(found) == 1, f"{connector}/{case}: {len(found)} files"
+    return found[0].read_bytes()
+
+
+def example_company(*, connector: str) -> Company:
+    """The company the example watchlist reads through a connector: the tests ask the
+    sources with the settings a person is shown, so the example cannot drift from what
+    the connectors read.
+    """
+    companies: tuple[Company, ...] = read_watchlist(
+        path=ROOT / "conf" / "example" / "watchlist.toml"
+    ).companies
+    found: list[Company] = [
+        company for company in companies if company.connector == connector
+    ]
+    assert len(found) == 1, f"{connector}: {len(found)} companies in the example"
+    return found[0]
+
+
+def a_connector(
+    name: str, *replies: Reply | Exception
+) -> tuple[Connector, Script, Clock]:
+    """A connector of the registry, on a source that makes these replies, with the
+    script that received its requests and the clock that counted its waits.
+    """
+    client, script, clock = a_client(*replies)
+    return CONNECTORS[name](client=client), script, clock

@@ -102,8 +102,9 @@ The rules the design follows:
 ## 🚧 Status and roadmap
 
 > [!NOTE]
-> The project is at its beginning. The package installs and prints its version; the pipeline above is
-> the design the roadmap builds, one milestone at a time.
+> The project is at its beginning. The package installs and prints its version, and holds the
+> connectors of Greenhouse, Lever and Ashby, which no command runs yet; the pipeline above is the
+> design the roadmap builds, one milestone at a time.
 
 | # | Milestone | What it brings | State |
 | :---: | --- | --- | --- |
@@ -153,6 +154,9 @@ cp .env.example .env                             # then give a token its value: 
 
 - A file that does not fit is refused with the line and the reason, for every mistake at once:
   `conf/local/watchlist.toml:9: conector: this key is not known here`.
+- A company of the watchlist names its connector, `greenhouse`, `lever` or `ashby`, and gives the
+  settings that one asks for: the example shows them. Another name, or another setting, is refused
+  the same way.
 - `HUSTLEOPS_CONFIG_DIR` names another folder than `conf/local` for the two files.
 - A token is never printed, and the package reads no `.env` by itself: `uv run --env-file .env hustleops`
   gives it its environment.

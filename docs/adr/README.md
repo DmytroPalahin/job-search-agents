@@ -24,6 +24,9 @@ it brings (✅) and costs (⚠️). [ADR-0001](0001-record-architecture-decision
 | [ADR-0016](0016-httpx2-speaks-http.md) | httpx2 speaks HTTP | Accepted |
 | [ADR-0017](0017-one-polite-client-for-every-connector.md) | One polite client for every connector | Accepted |
 | [ADR-0018](0018-the-answers-the-tests-read-are-invented.md) | The answers the tests read are invented | Accepted |
+| [ADR-0019](0019-a-registry-of-connectors-checked-when-the-watchlist-is-read.md) | A registry of connectors, checked when the watchlist is read | Accepted |
+| [ADR-0020](0020-an-answer-with-one-unreadable-posting-is-refused-whole.md) | An answer with one unreadable posting is refused whole | Accepted |
+| [ADR-0021](0021-a-source-that-does-not-answer-has-its-own-error.md) | A source that does not answer has its own error | Accepted |
 
 ## 📝 Add a record
 

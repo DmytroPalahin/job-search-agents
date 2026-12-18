@@ -1,0 +1,24 @@
+{
+  "jobs": [
+    {
+      "id": "a7e31c05-9b68-4d2f-8c14-0f5e6d7a8b93",
+      "title": "Billing Engineer",
+      "department": "Engineering",
+      "team": "Billing",
+      "employmentType": "FullTime",
+      "secondaryLocations": [],
+      "publishedAt": "2026-12-17T10:20:30.456+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {}
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/initech-cloud-example/a7e31c05-9b68-4d2f-8c14-0f5e6d7a8b93",
+      "applyUrl": "https://jobs.ashbyhq.com/initech-cloud-example/a7e31c05-9b68-4d2f-8c14-0f5e6d7a8b93/application",
+      "descriptionHtml": "<p>You count the minutes our customers rent, to the cent.</p>",
+      "descriptionPlain": "You count the minutes our customers rent, to the cent."
+    }
+  ],
+  "apiVersion": "1"
+}

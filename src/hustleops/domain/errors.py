@@ -1,10 +1,10 @@
 """The errors of the domain, each with a name.
 
 Collection fails loudly (ADR-0002), and what is done next depends on why: a source that
-refuses is left alone, an answer in another shape means a connector to repair, a
-company that is unknown means a watchlist to correct. A connector raises one of these
-and nothing else, so that the code that calls it never reads the error of an HTTP
-library.
+refuses is left alone, one that does not answer is asked again at the next run, an
+answer in another shape means a connector to repair, a company that is unknown means a
+watchlist to correct. A connector raises one of these and nothing else, so that the
+code that calls it never reads the error of an HTTP library.
 """
 
 
@@ -27,6 +27,15 @@ class SourceRefusedError(SourceError):
     that it was asked too often.
 
     A connector stops there and does not insist (ADR-0007).
+    """
+
+
+class SourceUnavailableError(SourceError):
+    """The source did not answer: no answer in time, a connection that fails, or a
+    server that keeps failing.
+
+    Nothing is wrong with the watchlist or with the connector: the next run asks
+    again, and a source that stays silent run after run is one to look at.
     """
 
 

@@ -6,8 +6,8 @@ a choice, the [decision records](adr/README.md).
 
 > [!NOTE]
 > The repository holds the foundations today (the package with its command line, the checks, CI/CD and
-> the rules), the first types of the pipeline (a posting and the port of a source), the settings and
-> the HTTP client the connectors will read their sources through.
+> the rules), the first types of the pipeline (a posting and the port of a source), the settings, the
+> HTTP client of the connectors and the first three of them: Greenhouse, Lever and Ashby.
 > The sections marked **planned** describe the design the [roadmap](../README.md#-status-and-roadmap)
 > builds; each one is rewritten with the pull request that makes it real.
 
@@ -15,8 +15,8 @@ a choice, the [decision records](adr/README.md).
 | --- | --- |
 | [Goals and non-goals](#-goals-and-non-goals) | decided |
 | [Pipeline](#-pipeline), [Agents](#-agents), [Data](#-data) | planned |
-| [Sources](#-sources): [the posting](#the-posting), [the port](#the-port), [the errors](#the-errors), [the client](#the-client) | in place |
-| [Sources](#-sources): [the connectors](#the-connectors) | planned |
+| [Sources](#-sources): [the posting](#the-posting), [the port](#the-port), [the errors](#the-errors), [the client](#the-client), [the connectors](#the-connectors) of [three sources](#the-sources-that-are-read) | in place |
+| [Sources](#-sources): [the connectors to come](#the-sources-to-come) | planned |
 | [Evaluation and cost](#-evaluation-and-cost), [Delivery](#-delivery), [Deployment](#-deployment) | planned |
 | [Configuration and secrets](#-configuration-and-secrets), [Repository layout](#-repository-layout), [Quality gates](#-quality-gates), [CI/CD](#-cicd), [Versioning and releases](#-versioning-and-releases) | in place |
 
@@ -118,8 +118,8 @@ returning nothing: the model works when a source is configured, not each time it
 
 A source is read by a connector, and collection knows none of them. It knows one promise, the port of a
 source, and every step after it knows what the promise returns: a posting. The posting, the port, the
-errors and the client every connector will ask its source through are in the package; the connectors are
-planned.
+errors, the client every connector asks its source through and the connectors of three sources are in
+the package; the other connectors are planned.
 
 ### The posting
 
@@ -172,13 +172,14 @@ class Source(Protocol):
 
 ### The errors
 
-A connector that cannot answer raises one of three errors, never the error of the library it speaks
+A connector that cannot answer raises one of four errors, never the error of the library it speaks
 through. Each is a `SourceError` (`hustleops.domain.errors`) that names the source, the company and the
 reason.
 
 | Error | Raised when | What follows |
 | --- | --- | --- |
 | `SourceRefusedError` | the source will not serve the request: it asks for a login, forbids, or was asked too often | the connector stops and does not insist |
+| `SourceUnavailableError` | the source did not answer: no answer in time, a connection that fails, a server that keeps failing ([ADR-0021](adr/0021-a-source-that-does-not-answer-has-its-own-error.md)) | nothing to correct: the next run asks again |
 | `UnexpectedAnswerError` | the answer has another shape than the one the connector reads | a connector to repair, or settings that point elsewhere |
 | `UnknownCompanyError` | the source has no company under these settings | a watchlist to correct |
 
@@ -201,7 +202,8 @@ what the source answered; the manners every source is owed are kept in between, 
   `404` or a `403` as much as a `200`. What it means belongs to the connector, which knows its source.
 - When the client stops asking, it raises `NoAnswerError` (no answer in time, a connection that fails,
   a server that keeps failing) or `AskedTooOftenError` (a source that keeps answering `429`, or asks to
-  wait longer than a minute). A connector turns them into the errors of the domain.
+  wait longer than a minute). A connector turns the first into `SourceUnavailableError` and the second
+  into `SourceRefusedError`.
 - It speaks through httpx2 ([ADR-0016](adr/0016-httpx2-speaks-http.md)), which no other module imports:
   no object and no error of the library leaves the client.
 - `robots.txt` is not read: the first sources are documented addresses, published for programs. The
@@ -214,19 +216,74 @@ what the source answered; the manners every source is owed are kept in between, 
 
 ### The connectors
 
+A connector is a small class that implements the port for one kind of source: it knows the address of
+the source, where the postings are in its answer, and which key becomes which field of a posting. It
+reads through [the client](#the-client), and everything else is shared (`adapters/sources/reading.py`):
+what each status means, and the error of the domain for everything that goes wrong.
+
+| What a source does | What the connector raises |
+| --- | --- |
+| it answers `200` with the postings of the company, or with none | nothing: the postings, or an empty list |
+| it answers `404` | `UnknownCompanyError` |
+| it answers `401` or `403`, or keeps answering `429` | `SourceRefusedError` |
+| it does not answer, or keeps answering `5xx` | `SourceUnavailableError` |
+| it answers anything else: another status, a body that is not JSON, postings that are not where they were | `UnexpectedAnswerError` |
+| it answers with a posting the connector cannot read: a key that is missing, a value of another type, no text | `UnexpectedAnswerError`, for the whole answer |
+
+- **An answer is read strictly** ([ADR-0020](adr/0020-an-answer-with-one-unreadable-posting-is-refused-whole.md)).
+  One posting that cannot be read refuses the answer, and the error names it: its position, its
+  identifier, the key and the reason. A posting left out without a word would be taken for a job that
+  was closed. A key the source adds is ignored, and kept in `raw`.
+- **The text is the markup of the source.** A posting keeps the HTML the company wrote; turning it into
+  plain words belongs to the step that reads it. Its content hash changes when that text does.
+- **The registry** ([ADR-0019](adr/0019-a-registry-of-connectors-checked-when-the-watchlist-is-read.md)).
+  `hustleops.adapters.sources.CONNECTORS` holds every connector by its name. A connector says which
+  settings a company must give, and the watchlist is held to it when it is read: a `connector` the
+  package does not have, a setting that is missing or one too many is refused with its line. A source is
+  added by writing its connector and naming it there.
+- **The tests** read invented answers, one file per source and per case
+  ([ADR-0018](adr/0018-the-answers-the-tests-read-are-invented.md)): a usual answer, an empty one, a
+  company the source does not know, a posting without a place. They go through the registry, so a
+  connector that is added is held to the same promises.
+
+#### The sources that are read
+
+Each of the three publishes the postings of a company at a documented address, for programs, without a
+key. One request returns them all, with their text.
+
+| Connector | Asks | Settings of a company |
+| --- | --- | --- |
+| `greenhouse` | `GET https://boards-api.greenhouse.io/v1/boards/<board>/jobs?content=true` ([Job Board API](https://docs.greenhouse.io/job-board.html)) | `board`: the name of its job board |
+| `lever` | `GET https://api.lever.co/v0/postings/<site>?mode=json`, or `https://api.eu.lever.co/…` ([Postings API](https://github.com/lever/postings-api)) | `site`: the name of its job site; `instance`: `eu` for a company Lever hosts in Europe, left out otherwise |
+| `ashby` | `GET https://api.ashbyhq.com/posting-api/job-board/<board>` ([posting API](https://developers.ashbyhq.com/docs/public-job-posting-api)) | `board`: the name of its job board |
+
+| Field of a posting | `greenhouse` | `lever` | `ashby` |
+| --- | --- | --- | --- |
+| the postings | the list under `jobs` | the answer, a list | the list under `jobs`, without those whose `isListed` is false |
+| `source_id` | `id`, a number, as text | `id` | `id`, or `jobUrl` for a posting without one |
+| `title` | `title` | `text` | `title` |
+| `place` | `location.name` | `categories.location` | `location` |
+| `url` | `absolute_url` | `hostedUrl` | `jobUrl` |
+| `text` | `content`, its entities read once | `description`, each of `lists` under its title, then `additional` | `descriptionHtml` |
+| `published_at` | `first_published` | `createdAt`, milliseconds since 1970 | `publishedAt` |
+| `updated_at` | `updated_at` | none | none |
+
+A place that is missing, null or empty is no place: the posting is kept, with `place` left out.
+
+#### The sources to come
+
 **Planned**, in this order ([ADR-0007](adr/0007-public-interfaces-first.md)):
 
 | Order | Kind | Read through | A model is needed |
 | :---: | --- | --- | --- |
-| 1 | Applicant tracking systems with a public API: Greenhouse, Lever, Ashby, SmartRecruiters, Recruitee, Teamtailor | the JSON address each of them publishes for the postings of a company | no |
+| 1 | The other applicant tracking systems with a public API: SmartRecruiters, Recruitee, Teamtailor | the JSON address each of them publishes for the postings of a company | no |
 | 2 | Job boards: Welcome to the Jungle | the interface its own pages call | no |
 | 3 | The public employment service: France Travail | its API for job offers, with a key | no |
 | 4 | Career sites of large companies: Workday, SuccessFactors, a system of their own | the JSON address the site calls, found by the scout agent | to configure, not to read |
 | 5 | Job alerts received by email | the messages of a mailbox | no |
 
-A connector is a small class that implements the port for one kind of source. The settings of every
-company form the watchlist, a [private file](#-configuration-and-secrets); the repository holds an
-example of it.
+The settings of every company form the watchlist, a [private file](#-configuration-and-secrets); the
+repository holds an example of it.
 
 ## 💾 Data
 
@@ -308,6 +365,15 @@ Everything about the person is configuration, and none of it is in the repositor
   conf/local/watchlist.toml:9: conector: this key is not known here
   ```
 
+- **The watchlist and the connectors.** A watchlist that has its shape is then held to
+  [the registry](#the-connectors): each company names a connector of the package, and gives the
+  settings that one asks for.
+
+  ```text
+  conf/local/watchlist.toml:4: connector: the package has no connector of this name; it has ashby, greenhouse, lever
+  conf/local/watchlist.toml:12: settings.bord: this key is not known here
+  ```
+
 - **The examples.** A test reads them with the functions that read a private file: an example that no
   longer fits fails the suite. What they name at a source is invented, so that an example copied and run
   as it is asks for no real company.
@@ -339,7 +405,14 @@ Everything about the person is configuration, and none of it is in the repositor
 │   ├── ports/                              what the domain asks of the outside world
 │   │   └── source.py                       the port a connector implements
 │   ├── adapters/                           how the package speaks to the outside world
-│   │   └── http_client.py                  the one HTTP client of the connectors, and its manners
+│   │   ├── http_client.py                  the one HTTP client of the connectors, and its manners
+│   │   └── sources/                        the connectors, and the registry that names them
+│   │       ├── connector.py                what every connector is: a name, its settings, the port
+│   │       ├── reading.py                  what the connectors share: a status or an answer that
+│   │       │                               cannot be read becomes an error of the domain
+│   │       ├── greenhouse.py               the Job Board API of Greenhouse
+│   │       ├── lever.py                    the Postings API of Lever
+│   │       └── ashby.py                    the posting API of Ashby
 │   ├── settings.py                         the tokens of the environment, and the two private files
 │   ├── cli.py                              the command line: its options, its entry point
 │   ├── __main__.py                         python -m hustleops
@@ -356,8 +429,10 @@ Everything about the person is configuration, and none of it is in the repositor
 │   │                                       tools, the Makefile, the hooks, the workflows, the rulesets,
 │   │                                       the templates, the documents, the social preview
 │   ├── conftest.py                         what holds for every test: none of them calls the network
-│   └── fakes.py                            what the tests give in place of the world: a source and a
-│                                           network that answer from a script, a clock that does not wait
+│   ├── fakes.py                            what the tests give in place of the world: a source and a
+│   │                                       network that answer from a script, a clock that does not wait
+│   └── answers/                            the invented answers of the sources: a folder per connector,
+│                                           a file per case
 ├── conf/
 │   ├── example/                            an invented watchlist and profile: what a private file looks like
 │   └── local/                              the private files of whoever runs the agents: git leaves them out
@@ -386,8 +461,9 @@ The package is laid out in layers, with the domain in the middle and the outside
 ([ADR-0012](adr/0012-a-package-in-layers.md)). `domain/` holds typed objects and rules that do no input
 or output; `ports/` says what the domain asks of a source, and later of a model, a store, a notifier and
 a tracker. `settings.py` stands at the edge: it reads the environment and the private files, and hands
-the domain its typed objects. `adapters/` holds what speaks to the outside world: today the HTTP client
-of the connectors, then an adapter for each kind of source, for Claude, PostgreSQL, Telegram and Notion.
+the domain its typed objects, and holds the watchlist to the connectors of the package. `adapters/`
+holds what speaks to the outside world: today the HTTP client and the connectors of three sources, then
+those of the other sources and an adapter for Claude, PostgreSQL, Telegram and Notion.
 The next layers arrive with the pipeline: the agents and their tools, and the steps of the pipeline.
 The imports point inward: the domain imports nothing else of the package, a port only the domain, an
 adapter the two of them, and a test fails when one of them points outward.

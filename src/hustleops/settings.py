@@ -10,10 +10,12 @@ invented example of each file in `conf/example/`, and the names of the variables
 `.env.example`.
 
 A file that cannot be used is refused whole, with every problem found in it: the file,
-the line, and the reason. Nothing is read half, and nothing is guessed.
+the line, and the reason. Nothing is read half, and nothing is guessed. A watchlist is
+also held to the connectors of the package (ADR-0019): a company names one of them, and
+gives the settings that one asks for.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 import os
 from pathlib import Path
 import re
@@ -22,6 +24,7 @@ from typing import Any
 
 from pydantic import SecretStr, ValidationError
 
+from hustleops.adapters.sources import CONNECTORS
 from hustleops.domain.profile import Profile
 from hustleops.domain.value import Value
 from hustleops.domain.watchlist import Watchlist
@@ -45,6 +48,8 @@ TOKEN_VARIABLES: dict[str, str] = {
 # the way to a value of a file: the keys of its tables, and the position of an item
 # in an array: ("companies", 2, "settings", "board")
 type Keys = tuple[str | int, ...]
+# a value that is refused: the way to it, and the reason
+type Refusal = tuple[Keys, str]
 
 # the two mistakes a file makes most, in the words of the project; any other refusal
 # keeps the words of pydantic
@@ -156,8 +161,40 @@ def read_settings(*, environment: Mapping[str, str] | None = None) -> Settings:
 
 
 def read_watchlist(*, path: Path) -> Watchlist:
-    """Read a watchlist: the one validation for a private file and for the example."""
-    return read_file(path=path, shape=Watchlist)
+    """Read a watchlist: the one validation for a private file and for the example.
+
+    Once the file has the shape of a watchlist, each company is held to its
+    connector: the package must have one of that name, and the settings must be the
+    ones it asks for.
+    """
+    return read_file(path=path, shape=Watchlist, also=refused_by_the_connectors)
+
+
+def refused_by_the_connectors(watchlist: Watchlist) -> list[Refusal]:
+    """What the connectors refuse in a watchlist: a `connector` the package does not
+    have, and settings that are not those of the connector a company names.
+
+    Said when the file is read, with its line, and not at the first run, by a source
+    that would answer that it knows no such company.
+    """
+    refused: list[Refusal] = []
+    for position, company in enumerate(watchlist.companies):
+        if company.connector not in CONNECTORS:
+            known: str = ", ".join(sorted(CONNECTORS))
+            refused.append(
+                (
+                    ("companies", position, "connector"),
+                    f"the package has no connector of this name; it has {known}",
+                )
+            )
+            continue
+        try:
+            CONNECTORS[company.connector].settings.model_validate(obj=company.settings)
+        except ValidationError as error:
+            refused.extend(
+                refusals_of(error=error, under=("companies", position, "settings"))
+            )
+    return refused
 
 
 def read_profile(*, path: Path) -> Profile:
@@ -165,9 +202,17 @@ def read_profile(*, path: Path) -> Profile:
     return read_file(path=path, shape=Profile)
 
 
-def read_file[Shape: Value](*, path: Path, shape: type[Shape]) -> Shape:
+def read_file[Shape: Value](
+    *,
+    path: Path,
+    shape: type[Shape],
+    also: Callable[[Shape], Sequence[Refusal]] | None = None,
+) -> Shape:
     """Read a TOML file into its typed object, or raise a SettingsError that lists
     every problem of the file.
+
+    `also` is asked what else it refuses once the file has its shape: a rule the
+    typed object cannot hold by itself.
     """
     try:
         text: str = path.read_text(encoding="utf-8")
@@ -194,20 +239,44 @@ def read_file[Shape: Value](*, path: Path, shape: type[Shape]) -> Shape:
     try:
         read: Shape = shape.model_validate(obj=tables)
     except ValidationError as error:
-        lines: dict[Keys, int] = table_lines(text=text)
-        problems: list[Problem] = [
-            problem_of(
-                keys=(*found["loc"], *item_of(context=found.get("ctx"))),
-                reason=REASONS.get(found["type"], found["msg"]),
-                text=text,
-                lines=lines,
-            )
-            for found in error.errors()
-        ]
-        # in the order of the file, what is about the whole file first
-        problems.sort(key=lambda problem: problem.line or 0)
-        raise SettingsError(path=path, problems=problems) from error
+        raise SettingsError(
+            path=path,
+            problems=problems_of(refusals=refusals_of(error=error), text=text),
+        ) from error
+    further: Sequence[Refusal] = also(read) if also is not None else ()
+    if further:
+        raise SettingsError(
+            path=path, problems=problems_of(refusals=further, text=text)
+        )
     return read
+
+
+def refusals_of(*, error: ValidationError, under: Keys = ()) -> list[Refusal]:
+    """What pydantic refused: for each value, the way to it and the reason, in the
+    words of the project where it has some.
+
+    `under` is where the validated object is written in the file, when it is not the
+    whole file: the settings of the third company are under `companies`, 2, `settings`.
+    """
+    return [
+        (
+            (*under, *found["loc"], *item_of(context=found.get("ctx"))),
+            REASONS.get(found["type"], found["msg"]),
+        )
+        for found in error.errors()
+    ]
+
+
+def problems_of(*, refusals: Sequence[Refusal], text: str) -> list[Problem]:
+    """The problems of a file, each with its line, in the order of the file."""
+    lines: dict[Keys, int] = table_lines(text=text)
+    problems: list[Problem] = [
+        problem_of(keys=keys, reason=reason, text=text, lines=lines)
+        for keys, reason in refusals
+    ]
+    # what is about the whole file first
+    problems.sort(key=lambda problem: problem.line or 0)
+    return problems
 
 
 def syntax_problem(*, error: tomllib.TOMLDecodeError, text: str) -> Problem:
