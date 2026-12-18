@@ -13,6 +13,8 @@ VERSION ?=
 RANGE  ?= origin/main..HEAD
 # coverage: more options for pytest-cov, as CI gives for the summary of a run
 COVERAGE_ARGS ?=
+# social: one theme, dark or light; both when empty
+THEME  ?=
 # the repository on GitHub: github-settings, rulesets and rulesets-check talk to it
 REPO   ?= DmytroPalahin/job-search-agents
 
@@ -20,8 +22,8 @@ REPO   ?= DmytroPalahin/job-search-agents
 TOPICS := ai-agents agentic-ai llm mcp claude job-search job-hunting automation python uv \
 	data-engineering mlops
 
-.PHONY: help setup lint commits test coverage changelog check build links notes release-check update clean \
-	github-settings rulesets rulesets-check
+.PHONY: help setup lint commits test coverage changelog check build social links notes release-check update \
+	clean github-settings rulesets rulesets-check
 
 help: ## Show this help
 	@printf "\033[1mHustleOps\033[0m: make <target>\n\n"
@@ -51,6 +53,9 @@ check: lint commits test ## The Lint and Test jobs of CI: the hooks on every fil
 
 build: ## Build the wheel and the source archive of the package into dist/
 	$(UV) build
+
+social: ## Build the social preview into social-preview/, e.g. make social THEME=dark (needs Chrome or Chromium)
+	$(PYTHON) -m tools.social $(if $(THEME),--theme $(THEME))
 
 links: ## Check the links of every Markdown file (needs lychee)
 	lychee --config .lychee.toml --no-progress .

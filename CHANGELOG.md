@@ -30,5 +30,7 @@ configuration may change in a **minor** version; a **patch** version fixes a bug
 - The documents: a README with the design and the roadmap, `CONTRIBUTING.md` as the manual of the
   repository, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `docs/ARCHITECTURE.md`, and one record per decision
   in `docs/adr/`.
+- The social preview of the repository: one page, drawn by `make social` into an image per theme, dark
+  and light.
 
 [Unreleased]: https://github.com/DmytroPalahin/job-search-agents/commits/main

@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en" id="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>HustleOps: social preview</title>
+    <!--
+      The image a shared link to the repository shows. `make social` draws this page into one PNG per
+      theme, 1280 x 640 CSS pixels. Dark is the page as it opens; light is the page opened with the
+      fragment "light", which makes <html id="light"> the target.
+
+      The texts are in <body>: the sentence, the steps and the decisions are those of README.md, and a
+      test says so. A colour is written in one of the two palettes and nowhere else. The page loads
+      nothing and moves nothing: one page gives one image.
+    -->
+    <style>
+      :root {
+        --page: #0b0f14;
+        --surface: #121922;
+        --line: #263242;
+        --text: #e8eef4;
+        --muted: #93a1b0;
+        --accent: #3ddc97;
+        --on-accent: #06281b;
+      }
+
+      :root:target {
+        --page: #f6f8fa;
+        --surface: #ffffff;
+        --line: #d5dce4;
+        --text: #0f161d;
+        --muted: #566473;
+        --accent: #0b7d4f;
+        --on-accent: #ffffff;
+      }
+
+      body {
+        margin: 0;
+        width: 1280px;
+        height: 640px;
+        overflow: hidden;
+        background: var(--page);
+        color: var(--text);
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      main {
+        position: relative;
+        box-sizing: border-box;
+        display: grid;
+        grid-template-columns: 1fr 432px;
+        grid-template-rows: 1fr auto;
+        column-gap: 64px;
+        width: 1280px;
+        height: 640px;
+        padding: 64px 72px;
+      }
+
+      h1,
+      h2,
+      p,
+      ul,
+      ol {
+        margin: 0;
+        padding: 0;
+      }
+
+      ul,
+      ol {
+        list-style: none;
+      }
+
+      code,
+      .repository,
+      .seen,
+      .pipeline {
+        font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      /* the sweep of a radar, from the corner the postings come from */
+      .radar {
+        position: absolute;
+        inset: 0;
+      }
+
+      .radar circle {
+        fill: none;
+        stroke: var(--line);
+        stroke-width: 1.5;
+      }
+
+      .radar .echo {
+        stroke: var(--accent);
+        opacity: 0.35;
+      }
+
+      .radar .blip {
+        fill: var(--accent);
+        stroke: none;
+      }
+
+      header,
+      .posting,
+      .pipeline {
+        position: relative;
+      }
+
+      header {
+        align-self: center;
+      }
+
+      .light {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        margin-right: 12px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+
+      .repository {
+        color: var(--muted);
+        font-size: 19px;
+      }
+
+      h1 {
+        margin-top: 22px;
+        font-size: 108px;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.045em;
+      }
+
+      h1 span {
+        color: var(--accent);
+      }
+
+      .sentence {
+        max-width: 540px;
+        margin-top: 26px;
+        color: var(--muted);
+        font-size: 31px;
+        line-height: 1.32;
+      }
+
+      /* a posting, as it is delivered */
+      .posting {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        align-self: center;
+        box-sizing: border-box;
+        padding: 30px 32px 32px;
+        border: 1.5px solid var(--line);
+        border-radius: 22px;
+        background: var(--surface);
+      }
+
+      .seen {
+        color: var(--muted);
+        font-size: 15px;
+      }
+
+      h2 {
+        margin-top: 18px;
+        font-size: 31px;
+        font-weight: 700;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+      }
+
+      .where {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 19px;
+      }
+
+      .score {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        margin-top: 22px;
+      }
+
+      .score strong {
+        font-size: 46px;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.03em;
+      }
+
+      .score span {
+        color: var(--muted);
+        font-size: 18px;
+      }
+
+      .bar {
+        height: 8px;
+        margin-top: 12px;
+        border-radius: 4px;
+        background: var(--line);
+      }
+
+      .bar div {
+        width: calc(var(--score) * 1%);
+        height: 100%;
+        border-radius: 4px;
+        background: var(--accent);
+      }
+
+      .reasons {
+        margin-top: 20px;
+        font-size: 18px;
+        line-height: 1.55;
+      }
+
+      .reasons li::before {
+        display: inline-block;
+        width: 24px;
+        color: var(--accent);
+        font-weight: 700;
+        content: "+";
+      }
+
+      .reasons .check::before {
+        color: var(--muted);
+        content: "?";
+      }
+
+      .decisions {
+        display: flex;
+        gap: 10px;
+        margin-top: 24px;
+      }
+
+      .decisions li {
+        flex: 1;
+        padding: 11px 0;
+        border: 1.5px solid var(--line);
+        border-radius: 12px;
+        font-size: 17px;
+        font-weight: 600;
+        text-align: center;
+      }
+
+      .decisions li:first-child {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+
+      /* the steps a posting goes through */
+      .pipeline {
+        display: flex;
+        grid-column: 1;
+        grid-row: 2;
+        align-items: center;
+        font-size: 17px;
+      }
+
+      .pipeline li {
+        padding: 8px 14px;
+        border: 1.5px solid var(--line);
+        border-radius: 999px;
+        background: var(--surface);
+      }
+
+      .pipeline li + li {
+        margin-left: 22px;
+      }
+
+      .pipeline li + li::before {
+        position: absolute;
+        width: 22px;
+        height: 1.5px;
+        margin: 10px 0 0 -37px;
+        background: var(--line);
+        content: "";
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg class="radar" width="1280" height="640" viewBox="0 0 1280 640" aria-hidden="true">
+        <circle cx="1280" cy="0" r="220" />
+        <circle cx="1280" cy="0" r="400" />
+        <circle cx="1280" cy="0" r="580" />
+        <circle cx="1280" cy="0" r="760" />
+        <circle class="echo" cx="735" cy="198" r="15" />
+        <circle class="blip" cx="735" cy="198" r="6" />
+        <circle class="blip" cx="884" cy="56" r="5" />
+        <circle class="blip" cx="681" cy="468" r="5" />
+      </svg>
+
+      <header>
+        <p class="repository"><span class="light"></span>DmytroPalahin / job-search-agents</p>
+        <h1>Hustle<span>Ops</span></h1>
+        <p class="sentence">AI agents that run the job hunt like production ops.</p>
+      </header>
+
+      <section class="posting">
+        <p class="seen"><span class="light"></span>new posting, published 4 min ago</p>
+        <h2>Senior Data Engineer</h2>
+        <p class="where">Example Corp · Paris · hybrid</p>
+        <p class="score"><strong>87</strong><span>out of 100</span></p>
+        <div class="bar" style="--score: 87"><div></div></div>
+        <ul class="reasons">
+          <li>Python, SQL and Airflow, as asked</li>
+          <li>two days a week on site</li>
+          <li class="check">no salary in the posting</li>
+        </ul>
+        <ul class="decisions">
+          <li>interested</li>
+          <li>skip</li>
+          <li>applied</li>
+        </ul>
+      </section>
+
+      <ol class="pipeline">
+        <li>collect</li>
+        <li>extract</li>
+        <li>match</li>
+        <li>deliver</li>
+        <li>feedback</li>
+      </ol>
+    </main>
+  </body>
+</html>

@@ -142,6 +142,7 @@ The package is not on PyPI yet: it will be from the first release that collects 
 ├── tools/             the checks the repository wrote for itself: changelog, commit messages
 ├── tests/             the tests of the package, the tools, the workflows, the rules and the documents
 ├── docs/              the architecture, and one record per decision
+├── social-preview/    the image a shared link shows: its page, and one PNG per theme
 ├── .github/           workflows, rulesets, Dependabot, issue forms, pull request template
 └── Makefile           one command per task: make help
 ```
