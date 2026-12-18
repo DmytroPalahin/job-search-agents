@@ -32,7 +32,9 @@ classifiers = [
 ]
 # a dependency is added by the feature that needs it
 # pydantic describes every typed object of the package (docs/adr/0011)
+# httpx2 speaks HTTP for the connectors, inside one module (docs/adr/0016)
 dependencies = [
+    "httpx2>=2.18",
     "pydantic>=2.14",
 ]
 
