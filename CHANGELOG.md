@@ -39,6 +39,11 @@ configuration may change in a **minor** version; a **patch** version fixes a bug
   TOML files of `conf/local/`, or of the folder `HUSTLEOPS_CONFIG_DIR` names. A file that does not fit
   is refused with the line and the reason of each mistake. The repository shows an invented example of
   each file in `conf/example/`, and the names of the variables in `.env.example`.
+- The HTTP client every connector will read its source through
+  (`hustleops.adapters.http_client`, on httpx2): it names the project and its address in each request,
+  waits a limited time, asks again up to three times with a growing wait, obeys the `Retry-After` of a
+  source up to a minute and leaves a second between two requests to one host. No test calls the
+  network: a fixture refuses every connection.
 
 ### Fixed
 
