@@ -15,6 +15,9 @@ RANGE  ?= origin/main..HEAD
 COVERAGE_ARGS ?=
 # social: one theme, dark or light; both when empty
 THEME  ?=
+# db: the address of the database compose.yaml starts; it holds nothing private, and
+# it is not HUSTLEOPS_DATABASE_URL, which may name a database that does
+DEV_DATABASE_URL := postgresql://hustleops:hustleops@127.0.0.1:54320/hustleops
 # the repository on GitHub: github-settings, rulesets and rulesets-check talk to it
 REPO   ?= DmytroPalahin/job-search-agents
 
@@ -22,8 +25,8 @@ REPO   ?= DmytroPalahin/job-search-agents
 TOPICS := ai-agents agentic-ai llm mcp claude job-search job-hunting automation python uv \
 	data-engineering mlops
 
-.PHONY: help setup lint commits test coverage changelog check build social links notes release-check update \
-	clean github-settings rulesets rulesets-check
+.PHONY: help setup db db-stop lint commits test coverage changelog check build social links notes \
+	release-check update clean github-settings rulesets rulesets-check
 
 help: ## Show this help
 	@printf "\033[1mHustleOps\033[0m: make <target>\n\n"
@@ -34,13 +37,20 @@ setup: ## Install the Python environment and the Git hooks
 	$(UV) sync --locked
 	$(UV) run pre-commit install --install-hooks
 
+db: ## Start the PostgreSQL of compose.yaml and apply the migrations (needs Docker)
+	docker compose up --detach --wait db
+	HUSTLEOPS_DATABASE_URL=$(DEV_DATABASE_URL) $(UV) run hustleops migrate
+
+db-stop: ## Stop the PostgreSQL of compose.yaml; what it holds stays in its volume
+	docker compose down
+
 lint: ## Run every pre-commit hook on every file; the tests run with make test
 	$(UV) run pre-commit run --all-files --show-diff-on-failure
 
 commits: ## Check the messages of the commits the branch adds to main, e.g. make commits RANGE=HEAD~3..HEAD
 	$(PYTHON) -m tools.commit_msg --range "$(RANGE)"
 
-test: ## Run the test suite
+test: ## Run the test suite; the tests of the store need the database of make db
 	$(UV) run pytest
 
 coverage: ## Run the test suite and list the lines of src/ and tools/ it does not reach

@@ -57,6 +57,7 @@ def phony() -> set[str]:
 def test_the_targets_are_read() -> None:
     assert {"help", "setup", "check", "build", "release-check"} <= set(targets())
     assert {"github-settings", "rulesets", "rulesets-check"} <= set(targets())
+    assert {"db", "db-stop"} <= set(targets())
 
 
 def test_every_target_has_a_line_of_help() -> None:

@@ -46,16 +46,18 @@ others.
 ## 🧰 Development setup
 
 Requirements: [uv](https://docs.astral.sh/uv/), Git and GNU Make. uv brings Python 3.14 itself when the
-machine does not have it. Some targets need more: `make links` needs [lychee](https://lychee.cli.rs/),
-`make social` Google Chrome or Chromium, and the targets that talk to GitHub [`gh`](https://cli.github.com/)
-and `jq`.
+machine does not have it. Some targets need more: `make db` needs [Docker](https://docs.docker.com/get-started/get-docker/)
+with Compose, `make links` [lychee](https://lychee.cli.rs/), `make social` Google Chrome or Chromium, and
+the targets that talk to GitHub [`gh`](https://cli.github.com/) and `jq`.
 
 ```bash
 make setup                                       # Python environment and Git hooks
+make db                                          # a PostgreSQL in Docker, with the schema of the package
 make check                                       # the Lint and Test jobs of CI: the three lines below
 make lint                                        # every hook on every file, except the tests
 make commits                                     # the messages of the commits the branch adds to main
 make test                                        # the tests; make coverage adds what they do not reach
+make db-stop                                     # stop the PostgreSQL; its volume keeps what it holds
 make build                                       # dist/: the wheel and the source archive of the package
 make links                                       # every link of the documents, requested
 make social                                      # social-preview/social-preview-{dark,light}.png
@@ -140,6 +142,53 @@ To record an answer, or to renew one after a source changed its shape:
 
 Nothing compares an invented answer with its source again: when a source changes, a person reads a real
 answer and renews the file.
+
+### The database
+
+The store is PostgreSQL, and its tests run against a real one
+([ADR-0025](docs/adr/0025-the-store-is-tested-on-a-real-postgresql.md)). [`compose.yaml`](compose.yaml)
+describes it: PostgreSQL 18, on `127.0.0.1:54320`, with the user, the password and the database
+`hustleops`. It holds nothing private, which is why its password is written in the repository.
+
+```bash
+make db                                          # start it, wait until it answers, apply the migrations
+uv run pytest tests/test_store.py                # the tests of the port, on PostgreSQL and in memory
+make db-stop                                     # stop it; `docker compose down --volumes` also empties it
+```
+
+| What | Where |
+| --- | --- |
+| What every store owes the port, checked on PostgreSQL and on the store in memory | `tests/test_store.py` |
+| What is particular to PostgreSQL: the address, the migrations, what the tables hold | `tests/test_postgres.py` |
+| The store in memory a test of a command uses in place of a database | `MemoryStore` in `tests/fakes.py` |
+| The fixtures: a database with nothing in it, one at the schema of the package, the store on it | `empty_database`, `migrated_database` and `postgres_store` in `tests/conftest.py` |
+| Where the server of the tests is, and the databases they create and drop | `tests/database.py` |
+| That `compose.yaml`, the workflow, the Makefile and `.env.example` name the same database | `tests/test_database.py` |
+
+- **The tests own their databases.** They create each one they use on the server, under a name that
+  starts with `hustleops_test_` and ends at random, and drop it when the run ends. They never read
+  `HUSTLEOPS_DATABASE_URL`: a database that holds real postings is out of their reach.
+- **Without a server**, these tests are skipped, and the last lines of `make test` say so, with the
+  command that starts one. In CI they fail instead: the Test job has a PostgreSQL beside it.
+- **Another server.** `HUSTLEOPS_TEST_DATABASE_URL` names one in place of the one of `compose.yaml`: an
+  address with a user that may create a database. Write its host as a number (`127.0.0.1`): the driver
+  looks a name up through Python, which no test may do.
+- **A database of your own.** `HUSTLEOPS_DATABASE_URL` is the address the commands read, and
+  `uv run hustleops migrate` gives that database the schema. `make db` does not read it: it always
+  migrates the database of `compose.yaml`.
+
+To change the schema, write a migration
+([ADR-0023](docs/adr/0023-migrations-are-sql-files-applied-in-order.md)):
+
+1. Add the next file to `src/hustleops/adapters/postgres/migrations/`, named `NNNN_a_few_words.sql`:
+   the number that follows the last one, in four digits, then lower-case words. It may hold several
+   statements, and runs in one transaction.
+2. Never edit a migration that is on `main`: a database that was given it refuses the package from then
+   on. What it got wrong is corrected by the next one.
+3. Change the statements of `src/hustleops/adapters/postgres/store.py` and the store in memory together:
+   the tests of the port run on both.
+4. Run `make db`, which applies it to your database, then `make test`. The tests start from a database
+   with nothing in it and apply every migration.
 
 ### Editor settings
 
@@ -273,14 +322,15 @@ before a commit and a push, CI on a pull request, and the same jobs again before
 | When | What runs | Configured in |
 | --- | --- | --- |
 | Before each commit, on the files of the commit; before a push, the tests | the [pre-commit hooks](#pre-commit-hooks), once `make setup` has installed them | [`.pre-commit-config.yaml`](.pre-commit-config.yaml) |
-| On every pull request, and on each push to `main` | **Lint**: the hooks on every file, and the messages of the commits of the pull request; **Test**: the tests on Python 3.12, 3.13 and 3.14, with the coverage in the summary of the run; **Build the package**: the wheel and the source archive, the wheel installed alone and its command run, both kept 14 days with the run; **CI**: one result for the whole run, [required to merge](#-branch-and-tag-rules) | [`ci.yml`](.github/workflows/ci.yml) |
+| On every pull request, and on each push to `main` | **Lint**: the hooks on every file, and the messages of the commits of the pull request; **Test**: the tests on Python 3.12, 3.13 and 3.14, each with a PostgreSQL beside it, with the coverage in the summary of the run; **Build the package**: the wheel and the source archive, the wheel installed alone and its command run, both kept 14 days with the run; **CI**: one result for the whole run, [required to merge](#-branch-and-tag-rules) | [`ci.yml`](.github/workflows/ci.yml) |
 | On a pull request that changes a Markdown file, and every Monday | the links and the anchors of the documents, with lychee; [`.lychee.toml`](.lychee.toml) lists the few addresses it leaves out | [`links.yml`](.github/workflows/links.yml) |
 | On a version tag (`vX.Y.Z`) | the jobs of `ci.yml` and, once they all passed, **Publish the release**: `make release-check` on the tag, then the wheel and the source archive, their provenance attestation and the notes of `CHANGELOG.md` | [`release.yml`](.github/workflows/release.yml) |
-| On the 1st and the 15th of the month | Dependabot: pull requests for the GitHub Actions, the Python packages and the hooks | [`dependabot.yml`](.github/dependabot.yml) |
+| On the 1st and the 15th of the month | Dependabot: pull requests for the GitHub Actions, the Python packages, the hooks and the image of PostgreSQL | [`dependabot.yml`](.github/dependabot.yml) |
 
 - The local commands repeat CI: `make lint` and `make commits` are the Lint job, `make test` the Test job
   (`make coverage` prints what CI adds to the summary), `make build` the build, and `make links` the link
-  check.
+  check. The Test job has a PostgreSQL beside it; `make test` has one once `make db` started it, and
+  skips [the tests of the store](#the-database) otherwise.
 - A link between two files of the repository, or to one of their headings, is also read by a test,
   without the network: `make test` fails on a renamed file or section before lychee requests anything.
 - Every action of the workflows is pinned to a commit hash, with its version in a comment
@@ -408,9 +458,10 @@ Every dependency is pinned, and [Dependabot](.github/dependabot.yml) proposes th
 
 | Kind | Pinned in | Updated by hand with |
 | --- | --- | --- |
-| Python packages: the package depends on pydantic and httpx2; the `dev` tools are Ruff, ty, pytest with pytest-cov, pre-commit, markdown-it-py and shellcheck | `pyproject.toml` (lowest versions) and `uv.lock` (exact versions and hashes) | `uv lock --upgrade` |
+| Python packages: the package depends on pydantic, httpx2 and psycopg; the `dev` tools are Ruff, ty, pytest with pytest-cov, pre-commit, markdown-it-py and shellcheck | `pyproject.toml` (lowest versions) and `uv.lock` (exact versions and hashes) | `uv lock --upgrade` |
 | GitHub Actions | the workflows: a commit hash, with the version in a comment | the hash and the comment of each `uses:` line |
 | Hooks of other repositories: pre-commit-hooks, gitleaks, markdownlint-cli2, check-jsonschema, actionlint, zizmor, shellcheck, uv | the `rev` of `.pre-commit-config.yaml` | `uv run pre-commit autoupdate` |
+| The image of PostgreSQL | `compose.yaml` and the Test job of `ci.yml`: a version and the digest of the image | both lines; `docker buildx imagetools inspect postgres:<version>` prints the digest |
 
 - Dependabot runs on the 1st and the 15th of each month and opens at most one pull request per kind. A
   version is proposed once it is seven days old: a compromised release is usually withdrawn sooner.
@@ -424,6 +475,10 @@ Every dependency is pinned, and [Dependabot](.github/dependabot.yml) proposes th
 - CI sets `UV_LOCKED=1`: uv installs exactly the versions of `uv.lock`, and fails when the file no longer
   matches `pyproject.toml` (`uv lock --check` says the same locally).
 - `make update` runs the two commands of the table.
+- Dependabot moves the image of `compose.yaml` and does not read the workflow: in its pull request,
+  write the same image in the Test job of `ci.yml`, where a test fails until the two agree. It proposes
+  no new major version of PostgreSQL, whose files the former one does not read: that move is a pull
+  request of its own, with a record.
 - Dependabot proposes no new Python. One comes out each October: move to it in a pull request of its own,
   once the packages and the tools support it, with `uv python pin <version>`, and add it to the versions
   the Test job runs and to the classifiers of `pyproject.toml`. `make check` then fails until this guide
@@ -549,6 +604,11 @@ A check that fails prints a line that starts with `✗` or `error:`, and `make` 
 | `✗ '…' does not follow Conventional Commits.`, on `git commit` | the subject has another form than `<type>(<scope>): <subject>` ([Commit messages](#-commit-messages)). Git kept the text: `git commit --edit --file=.git/COMMIT_EDITMSG` opens it again |
 | `✗ abc1234: '…' does not follow Conventional Commits.`, in the Lint job or from `make commits` | a commit of the branch has a subject out of the convention: correct it with `git commit --amend` (the last one) or `git rebase -i origin/main` (an older one), then `git push --force-with-lease` |
 | `git push` stops on a failing test | the `pytest` hook runs before a push: read the test, fix the code, commit and push again |
+| `SKIPPED … no PostgreSQL answers at the address of the tests`, at the end of `make test` | the tests of the store had no server: `make db` starts the one of `compose.yaml` ([The database](#the-database)) |
+| `make db` fails: `Cannot connect to the Docker daemon` | Docker is not running: start Docker Desktop, or the daemon |
+| `make db` fails: `port is already allocated`, or `address already in use` | another program listens on `127.0.0.1:54320`: stop it, since the port is written in `compose.yaml`, the Makefile and the tests |
+| `the database is behind this version of the package (…): run hustleops migrate` | the package has a migration the database was not given: `make db` for the database of `compose.yaml`, `uv run hustleops migrate` for the one `HUSTLEOPS_DATABASE_URL` names |
+| `migration … is not the one the database was given` | a migration was edited after it was applied: put it back as it is on `main`, and write the change as the next migration. On the database of `compose.yaml`, `docker compose down --volumes` then `make db` starts again from nothing |
 | Ruff lists a problem | `uv run ruff check --fix` repairs what is safe, `uv run ruff format` the formatting; the rest is corrected by hand |
 | a line such as `README.md:12 MD012/no-multiple-blanks`, from markdownlint | a rule of [`.markdownlint-cli2.yaml`](.markdownlint-cli2.yaml): the line gives the file, the line number and the rule |
 | `✗ CHANGELOG.md: [0.2.0] has no date (## [0.2.0] - YYYY-MM-DD)`, or another line of `make changelog` | `CHANGELOG.md` left the format: a heading is `## [X.Y.Z] - YYYY-MM-DD`, newest first, with its link at the bottom of the file |

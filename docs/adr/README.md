@@ -27,6 +27,10 @@ it brings (✅) and costs (⚠️). [ADR-0001](0001-record-architecture-decision
 | [ADR-0019](0019-a-registry-of-connectors-checked-when-the-watchlist-is-read.md) | A registry of connectors, checked when the watchlist is read | Accepted |
 | [ADR-0020](0020-an-answer-with-one-unreadable-posting-is-refused-whole.md) | An answer with one unreadable posting is refused whole | Accepted |
 | [ADR-0021](0021-a-source-that-does-not-answer-has-its-own-error.md) | A source that does not answer has its own error | Accepted |
+| [ADR-0022](0022-psycopg-speaks-to-postgresql-in-plain-sql.md) | psycopg speaks to PostgreSQL, in plain SQL | Accepted |
+| [ADR-0023](0023-migrations-are-sql-files-applied-in-order.md) | Migrations are SQL files, applied in order | Accepted |
+| [ADR-0024](0024-a-posting-is-kept-once-and-its-changes-are-versions.md) | A posting is kept once, and its changes are versions | Accepted |
+| [ADR-0025](0025-the-store-is-tested-on-a-real-postgresql.md) | The store is tested on a real PostgreSQL, in databases the tests own | Accepted |
 
 ## 📝 Add a record
 

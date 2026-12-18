@@ -5,6 +5,9 @@ refuses is left alone, one that does not answer is asked again at the next run, 
 answer in another shape means a connector to repair, a company that is unknown means a
 watchlist to correct. A connector raises one of these and nothing else, so that the
 code that calls it never reads the error of an HTTP library.
+
+The store fails the same way: an adapter raises a StoreError, never the error of the
+driver it speaks through.
 """
 
 
@@ -51,4 +54,39 @@ class UnknownCompanyError(SourceError):
     """The source has no company under these settings.
 
     The watchlist names it wrong, or the company left the source.
+    """
+
+
+class StoreError(Exception):
+    """The store did not keep, or did not give, what it was asked for.
+
+    It says why in words a person can act on, and never shows the address of the
+    database, which carries a password.
+    """
+
+    def __init__(self, *, reason: str) -> None:
+        super().__init__(reason)
+        self.reason: str = reason
+
+
+class StoreUnavailableError(StoreError):
+    """The store cannot be reached: no address, an address that is not one of a
+    database, a server that does not answer or that refuses the login.
+    """
+
+
+class SchemaBehindError(StoreError):
+    """The database does not have every table this version of the package writes to:
+    migrations are waiting to be applied.
+
+    Nothing is written to such a database: `hustleops migrate` brings it up to date.
+    """
+
+
+class SchemaDiffersError(StoreError):
+    """The database was not made by the migrations of this version of the package: it
+    holds one the package does not have, or one that is not the file it was applied
+    from.
+
+    Nothing is applied on top of it, and nothing is written to it.
     """
