@@ -1,9 +1,9 @@
 """`hustleops collect`: the command, run on the example watchlist.
 
 The command is given what a person gives it: the watchlist of `conf/example/`, the
-address of a database, its options. In place of the network, each source answers from
-the invented answers of `tests/answers/` (ADR-0018); the database is one the tests
-created (ADR-0025). What the step does with a source or a store that fails is in
+address of a database, its options. In place of the network, each source shows the
+board of its company in the example, from the invented answers of `tests/answers/`
+(ADR-0018); the database is one the tests created (ADR-0025). What the step does with a source or a store that fails is in
 `tests/test_collect.py`, on doubles; here is what a person sees, and what the database
 holds afterwards.
 """
@@ -23,7 +23,8 @@ from hustleops.cli import main, summary
 from hustleops.domain.history import Figures, Streak
 from hustleops.domain.watchlist import Company
 from hustleops.pipeline.collect import Collected, Outcome
-from tests.fakes import Hosts, Reply, example_company, recorded
+from tests.boards import a_board
+from tests.fakes import Hosts, Reply, Routes, example_company, recorded
 from tools import ROOT
 
 if TYPE_CHECKING:
@@ -34,26 +35,50 @@ if TYPE_CHECKING:
 EXAMPLE: Path = ROOT / "conf" / "example"
 DATABASE = "HUSTLEOPS_DATABASE_URL"
 FOLDER = "HUSTLEOPS_CONFIG_DIR"
-# the host each connector asks
+# the host each connector asks for the company of the example, in the order of the
+# watchlist: a host of the source, or the career site of the company
 HOSTS: dict[str, str] = {
     "greenhouse": "boards-api.greenhouse.io",
     "lever": "api.lever.co",
     "ashby": "api.ashbyhq.com",
+    "smartrecruiters": "api.smartrecruiters.com",
+    "recruitee": "vandelay-health-example.recruitee.com",
+    "teamtailor": "wonka-energy-example.teamtailor.com",
 }
 ACME: Company = example_company(connector="greenhouse")
 GLOBEX: Company = example_company(connector="lever")
 INITECH: Company = example_company(connector="ashby")
+HOOLI: Company = example_company(connector="smartrecruiters")
+VANDELAY: Company = example_company(connector="recruitee")
+WONKA: Company = example_company(connector="teamtailor")
 DAY = 86_400.0
 STARTED: datetime = datetime(2026, 12, 18, 8, 0, tzinfo=UTC)
+# the seconds that pass while each company of the example is read: the client lets
+# one pass between two requests to one host, and the clock of the tests moves when
+# it waits. The first three are asked one address each; SmartRecruiters a list and
+# two postings, Recruitee and Teamtailor the rules of a site and then its postings
+WAITED: dict[str, int] = {
+    "Acme Robotics": 0,
+    "Globex Analytics": 0,
+    "Initech Cloud": 0,
+    "Hooli Freight": 2,
+    "Vandelay Health": 3,
+    "Wonka Energy": 4,
+}
+# how long a run of the whole example lasts
+A_RUN: timedelta = timedelta(seconds=4)
 # what the first run of the example prints
 FIRST_RUN: list[str] = [
-    "run 1, started 2026-12-18 08:00 UTC: 3 of 3 companies read",
+    "run 1, started 2026-12-18 08:00 UTC: 6 of 6 companies read",
     "",
-    "company           connector   read  new  changed  gone  back",
-    "Acme Robotics     greenhouse     2    2        0     0     0",
-    "Globex Analytics  lever          2    2        0     0     0",
-    "Initech Cloud     ashby          2    2        0     0     0",
-    "total                            6    6        0     0     0",
+    "company           connector        read  new  changed  gone  back",
+    "Acme Robotics     greenhouse          2    2        0     0     0",
+    "Globex Analytics  lever               2    2        0     0     0",
+    "Initech Cloud     ashby               2    2        0     0     0",
+    "Hooli Freight     smartrecruiters     2    2        0     0     0",
+    "Vandelay Health   recruitee           2    2        0     0     0",
+    "Wonka Energy      teamtailor          2    2        0     0     0",
+    "total                                12   12        0     0     0",
 ]
 
 
@@ -64,13 +89,14 @@ def answer(*, connector: str, case: str = "usual") -> Reply:
 
 @pytest.fixture
 def network(monkeypatch: pytest.MonkeyPatch) -> Hosts:
-    """The example watchlist, and the three sources answering as they usually do.
+    """The example watchlist, and the six sources answering as they usually do:
+    each at the addresses its connector asks, the rules of a site among them.
 
     The command builds its client and reads the time by two names of its module:
     the tests give it a client on a script, and a clock that stands still.
     """
     hosts: Hosts = Hosts(
-        replies={host: answer(connector=name) for name, host in HOSTS.items()}
+        replies={host: Routes(a_board(name).replies()) for name, host in HOSTS.items()}
     )
     monkeypatch.setattr(target=cli, name="HttpClient", value=hosts.client)
     monkeypatch.setattr(target=cli, name="utc_now", value=hosts.clock.now)
@@ -119,13 +145,20 @@ def test_collect_reads_the_example_watchlist_and_prints_what_it_kept(
 ) -> None:
     assert main(argv=["collect"]) == 0
     assert printed(capsys) == (FIRST_RUN, "")
-    # each source was asked once, at the address of its company in the example
-    assert [str(script.requests[0].url) for script in network.scripts.values()] == [
-        "https://boards-api.greenhouse.io/v1/boards/acme-robotics-example/jobs?content=true",
-        "https://api.lever.co/v0/postings/globex-analytics-example?mode=json",
-        "https://api.ashbyhq.com/posting-api/job-board/initech-cloud-example",
+    # each source was asked what its connector documents for the company of the
+    # example, once: one address, or the rules of a site, a list and its postings
+    assert [
+        [str(request.url) for request in script.requests]
+        for script in network.scripts.values()
+    ] == [a_board(name).asked for name in HOSTS]
+    assert [len(script.requests) for script in network.scripts.values()] == [
+        1,
+        1,
+        1,
+        3,
+        2,
+        2,
     ]
-    assert [len(script.requests) for script in network.scripts.values()] == [1, 1, 1]
 
 
 def test_what_collect_read_is_in_the_database(
@@ -136,12 +169,15 @@ def test_what_collect_read_is_in_the_database(
         "4012001",
         "4012002",
     ]
-    for company in (ACME, GLOBEX, INITECH):
+    for company in (ACME, GLOBEX, INITECH, HOOLI, VANDELAY, WONKA):
         postings = database.kept(company=company)
         assert len(postings) == 2
         assert {kept.current.company for kept in postings} == {company.name}
         assert {kept.current.source for kept in postings} == {company.connector}
-        assert {kept.first_seen_at for kept in postings} == {STARTED}
+        # each company at the moment its answer was whole
+        assert {kept.first_seen_at for kept in postings} == {
+            STARTED + timedelta(seconds=WAITED[company.name])
+        }
         assert all(kept.current.raw for kept in postings)
 
 
@@ -151,7 +187,7 @@ def test_the_run_is_in_the_database_with_its_figures(
     assert main(argv=["collect"]) == 0
     assert database.connection.execute(
         "SELECT id, started_at, finished_at FROM run"
-    ).fetchall() == [(1, STARTED, STARTED)]
+    ).fetchall() == [(1, STARTED, STARTED + A_RUN)]
     assert database.connection.execute(
         """
         SELECT company.name, read, new, changed, gone, back, error, reason
@@ -163,7 +199,10 @@ def test_the_run_is_in_the_database_with_its_figures(
     ).fetchall() == [
         ("Acme Robotics", 2, 2, 0, 0, 0, None, None),
         ("Globex Analytics", 2, 2, 0, 0, 0, None, None),
+        ("Hooli Freight", 2, 2, 0, 0, 0, None, None),
         ("Initech Cloud", 2, 2, 0, 0, 0, None, None),
+        ("Vandelay Health", 2, 2, 0, 0, 0, None, None),
+        ("Wonka Energy", 2, 2, 0, 0, 0, None, None),
     ]
 
 
@@ -187,13 +226,16 @@ def test_a_second_run_finds_nothing_new_and_a_third_what_changed(
     assert main(argv=["collect"]) == 0
     assert printed(capsys) == (
         [
-            "run 3, started 2026-12-20 08:00 UTC: 3 of 3 companies read",
+            "run 3, started 2026-12-20 08:00 UTC: 6 of 6 companies read",
             "",
-            "company           connector   read  new  changed  gone  back",
-            "Acme Robotics     greenhouse     1    1        0     2     0",
-            "Globex Analytics  lever          2    0        1     0     0",
-            "Initech Cloud     ashby          0    0        0     2     0",
-            "total                            3    1        1     4     0",
+            "company           connector        read  new  changed  gone  back",
+            "Acme Robotics     greenhouse          1    1        0     2     0",
+            "Globex Analytics  lever               2    0        1     0     0",
+            "Initech Cloud     ashby               0    0        0     2     0",
+            "Hooli Freight     smartrecruiters     2    0        0     0     0",
+            "Vandelay Health   recruitee           2    0        0     0     0",
+            "Wonka Energy      teamtailor          2    0        0     0     0",
+            "total                                 9    1        1     4     0",
         ],
         "",
     )
@@ -204,9 +246,11 @@ def test_a_second_run_finds_nothing_new_and_a_third_what_changed(
     assert [version.posting.title for version in lever[0].versions][1] == (
         "Another Title"
     )
-    assert lever[0].versions[0].last_seen_at == STARTED + timedelta(days=1)
+    # the second run started a day after the first one ended, the third a day
+    # after the second
+    assert lever[0].versions[0].last_seen_at == STARTED + A_RUN + timedelta(days=1)
     assert [kept.gone_at for kept in database.kept(company=INITECH)] == [
-        STARTED + timedelta(days=2)
+        STARTED + 2 * A_RUN + timedelta(days=2)
     ] * 2
 
 
@@ -228,17 +272,20 @@ def test_a_source_that_fails_is_reported_and_the_postings_of_the_others_are_kept
     assert main(argv=["collect"]) == 1
     assert printed(capsys) == (
         [
-            "run 1, started 2026-12-18 08:00 UTC: 2 of 3 companies read",
+            "run 1, started 2026-12-18 08:00 UTC: 5 of 6 companies read",
             "",
-            "company           connector   read  new  changed  gone  back",
-            "Acme Robotics     greenhouse     2    2        0     0     0",
+            "company           connector        read  new  changed  gone  back",
+            "Acme Robotics     greenhouse          2    2        0     0     0",
             (
-                "Globex Analytics  lever       not read: SourceRefusedError: the source "
-                "asks for a login or forbids (403)"
+                "Globex Analytics  lever            not read: SourceRefusedError: the "
+                "source asks for a login or forbids (403)"
             ),
-            "                              not read for 1 run in a row, never read",
-            "Initech Cloud     ashby          2    2        0     0     0",
-            "total                            4    4        0     0     0",
+            "                                   not read for 1 run in a row, never read",
+            "Initech Cloud     ashby               2    2        0     0     0",
+            "Hooli Freight     smartrecruiters     2    2        0     0     0",
+            "Vandelay Health   recruitee           2    2        0     0     0",
+            "Wonka Energy      teamtailor          2    2        0     0     0",
+            "total                                10   10        0     0     0",
         ],
         "",
     )
@@ -265,12 +312,12 @@ def test_a_source_that_fails_run_after_run_says_for_how_long(
         printed(capsys)
         assert main(argv=["collect"]) == 1
     lines, errors = printed(capsys)
-    assert lines[0] == "run 4, started 2026-12-21 08:00 UTC: 2 of 3 companies read"
+    assert lines[0] == "run 4, started 2026-12-21 08:00 UTC: 5 of 6 companies read"
     assert lines[5].startswith(
-        "Initech Cloud     ashby       not read: SourceUnavailableError: "
+        "Initech Cloud     ashby            not read: SourceUnavailableError: "
     )
     assert lines[6] == (
-        "                              not read for 3 runs in a row, "
+        "                                   not read for 3 runs in a row, "
         "last read on 2026-12-18 08:00 UTC"
     )
     assert errors == ""
@@ -293,7 +340,7 @@ def test_an_answer_with_an_unreadable_posting_is_reported_and_keeps_nothing(
     assert main(argv=["collect"]) == 1
     lines, _ = printed(capsys)
     assert lines[3] == (
-        "Acme Robotics     greenhouse  not read: UnexpectedAnswerError: "
+        "Acme Robotics     greenhouse       not read: UnexpectedAnswerError: "
         "posting 2 (id 4012002): title: this key is missing"
     )
     assert [kept.gone_at for kept in database.kept(company=ACME)] == [None, None]
@@ -416,7 +463,7 @@ def test_collect_says_what_it_does_and_what_it_answers_in_its_help(
     shown: str = " ".join(capsys.readouterr().out.split())
     assert "--company NAME" in shown
     assert "--source CONNECTOR" in shown
-    assert "ashby, greenhouse, lever" in shown
+    assert "ashby, greenhouse, lever, recruitee, smartrecruiters, teamtailor" in shown
     assert DATABASE in shown
     assert "exit codes: 0 every company was read; 1 at least one was not;" in shown
 
@@ -525,13 +572,13 @@ def test_an_answer_the_database_refuses_is_reported_and_the_others_are_kept(
     network.answer(host=HOSTS["lever"], reply=Reply(body=json.dumps(board).encode()))
     assert main(argv=["collect"]) == 3
     lines, errors = printed(capsys)
-    assert lines[0] == "run 1, started 2026-12-18 08:00 UTC: 2 of 3 companies read"
+    assert lines[0] == "run 1, started 2026-12-18 08:00 UTC: 5 of 6 companies read"
     assert lines[4].startswith(
-        "Globex Analytics  lever       not kept: StoreError: the postings of "
+        "Globex Analytics  lever            not kept: StoreError: the postings of "
         "Globex Analytics were not kept: "
     )
     assert lines[5] == (
-        "                              not read for 1 run in a row, never read"
+        "                                   not read for 1 run in a row, never read"
     )
     assert errors == ""
     assert len(database.kept(company=ACME)) == 2
@@ -549,7 +596,7 @@ def test_a_run_the_database_does_not_close_is_said_after_what_it_read(
     postings are kept, the summary is printed, and the exit code is the one of the
     database.
     """
-    moments = iter([STARTED] * 4 + [STARTED - timedelta(hours=1)])
+    moments = iter([STARTED] * 7 + [STARTED - timedelta(hours=1)])
     monkeypatch.setattr(target=cli, name="utc_now", value=lambda: next(moments))
     assert main(argv=["collect"]) == 3
     lines, errors = printed(capsys)
