@@ -1,0 +1,67 @@
+{
+  "id": "744000099000102",
+  "name": "Data Analyst, Customs",
+  "uuid": "5a1e9c37-7b42-4d08-8f63-2e9b0c6d0102",
+  "refNumber": "REF102B",
+  "company": {
+    "identifier": "hooli-freight-example",
+    "name": "Hooli Freight"
+  },
+  "releasedDate": "2026-12-09T13:40:00.000Z",
+  "location": {
+    "city": "Antwerp",
+    "country": "be",
+    "remote": false,
+    "hybrid": false
+  },
+  "industry": {
+    "id": "transportation_trucking_railroad",
+    "label": "Transportation/Trucking/Railroad"
+  },
+  "department": {
+    "id": "3002",
+    "label": "Data"
+  },
+  "function": {
+    "id": "engineering",
+    "label": "Engineering"
+  },
+  "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+  },
+  "experienceLevel": {
+    "id": "mid_senior_level",
+    "label": "Mid-Senior Level"
+  },
+  "customField": [],
+  "visibility": "PUBLIC",
+  "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+  },
+  "postingUrl": "https://jobs.smartrecruiters.com/hooli-freight-example/744000099000102-data-analyst-customs",
+  "applyUrl": "https://jobs.smartrecruiters.com/hooli-freight-example/744000099000102-data-analyst-customs?oga=true",
+  "active": true,
+  "jobAd": {
+    "sections": {
+      "companyDescription": {
+        "title": "Company Description",
+        "text": "<p>Hooli Freight moves containers between ports and warehouses, and tells its customers where each one is.</p>"
+      },
+      "jobDescription": {
+        "title": "Job Description",
+        "text": "<p>Every container crosses a border with papers. You find where the papers slow it down.</p>"
+      },
+      "qualifications": {
+        "title": "Qualifications",
+        "text": "<ul><li>SQL you are not afraid to read a year later</li></ul>"
+      },
+      "additionalInformation": {
+        "title": "Additional Information",
+        "text": ""
+      }
+    }
+  }
+}

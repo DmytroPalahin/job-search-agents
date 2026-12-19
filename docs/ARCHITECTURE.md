@@ -7,9 +7,9 @@ a choice, the [decision records](adr/README.md).
 > [!NOTE]
 > The repository holds the foundations today (the package with its command line, the checks, CI/CD and
 > the rules), the first types of the pipeline (a posting and the port of a source), the settings, the
-> HTTP client of the connectors and the first three of them, Greenhouse, Lever and Ashby, the store
-> that keeps the postings and their history in PostgreSQL, and the first step of the pipeline:
-> `hustleops collect`.
+> HTTP client of the connectors and six of them, for Greenhouse, Lever, Ashby, SmartRecruiters,
+> Recruitee and Teamtailor, the store that keeps the postings and their history in PostgreSQL, and the
+> first step of the pipeline: `hustleops collect`.
 > The sections marked **planned** describe the design the [roadmap](../README.md#-status-and-roadmap)
 > builds; each one is rewritten with the pull request that makes it real.
 
@@ -18,7 +18,7 @@ a choice, the [decision records](adr/README.md).
 | [Goals and non-goals](#-goals-and-non-goals) | decided |
 | [Pipeline](#-pipeline): [collection](#collection) | in place |
 | [Pipeline](#-pipeline): the steps that call a model; [Agents](#-agents) | planned |
-| [Sources](#-sources): [the posting](#the-posting), [the port](#the-port), [the errors](#the-errors), [the client](#the-client), [the connectors](#the-connectors) of [three sources](#the-sources-that-are-read) | in place |
+| [Sources](#-sources): [the posting](#the-posting), [the port](#the-port), [the errors](#the-errors), [the client](#the-client), [the connectors](#the-connectors) of [six sources](#the-sources-that-are-read) | in place |
 | [Sources](#-sources): [the connectors to come](#the-sources-to-come) | planned |
 | [Data](#-data): [the tables](#the-tables) of the collection, [the store](#the-store), [the migrations](#the-migrations), [the database of a developer and of the tests](#the-database-of-a-developer-and-of-the-tests) | in place |
 | [Data](#-data): the tables of the steps to come | planned |
@@ -102,14 +102,17 @@ hands every answer to [the store](#the-store), which says what the answer change
 
 ```console
 $ hustleops collect
-run 4, started 2026-12-21 08:00 UTC: 2 of 3 companies read
+run 4, started 2026-12-21 08:00 UTC: 5 of 6 companies read
 
-company           connector   read  new  changed  gone  back
-Acme Robotics     greenhouse     2    0        0     0     0
-Globex Analytics  lever       not read: SourceRefusedError: the source asks for a login or forbids (403)
-                              not read for 2 runs in a row, last read on 2026-12-19 08:00 UTC
-Initech Cloud     ashby          2    0        0     0     0
-total                            4    0        0     0     0
+company           connector        read  new  changed  gone  back
+Acme Robotics     greenhouse          2    0        0     0     0
+Globex Analytics  lever            not read: SourceRefusedError: the source asks for a login or forbids (403)
+                                   not read for 2 runs in a row, last read on 2026-12-19 08:00 UTC
+Initech Cloud     ashby               2    0        0     0     0
+Hooli Freight     smartrecruiters     2    0        0     0     0
+Vandelay Health   recruitee           2    0        0     0     0
+Wonka Energy      teamtailor          2    0        0     0     0
+total                                10    0        0     0     0
 ```
 
 - **One company does not stop the others.** A source that fails, or an answer the store does not
@@ -168,7 +171,7 @@ tests give it a source and a store that answer from a script.
 
 A source is read by a connector, and collection knows none of them. It knows one promise, the port of a
 source, and every step after it knows what the promise returns: a posting. The posting, the port, the
-errors, the client every connector asks its source through and the connectors of three sources are in
+errors, the client every connector asks its source through and the connectors of six sources are in
 the package; the other connectors are planned.
 
 ### The posting
@@ -275,10 +278,11 @@ what the source answered; the manners every source is owed are kept in between, 
 
 ### The connectors
 
-A connector is a small class that implements the port for one kind of source: it knows the address of
-the source, where the postings are in its answer, and which key becomes which field of a posting. It
-reads through [the client](#the-client), and everything else is shared (`adapters/sources/reading.py`):
-what each status means, and the error of the domain for everything that goes wrong.
+A connector is a small class that implements the port for one kind of source: it knows the addresses
+of the source, where the postings are in its answers, and which key becomes which field of a posting.
+It reads through [the client](#the-client), and everything else is shared
+(`adapters/sources/reading.py`): what each status means, how a list is read page after page, and the
+error of the domain for everything that goes wrong.
 
 | What a source does | What the connector raises |
 | --- | --- |
@@ -287,7 +291,8 @@ what each status means, and the error of the domain for everything that goes wro
 | it answers `401` or `403`, or keeps answering `429` | `SourceRefusedError` |
 | the `robots.txt` of its site forbids the address, or asks for more than a minute between two requests | `SourceRefusedError`, and the address is not asked |
 | it does not answer, or keeps answering `5xx`, for its postings or for its `robots.txt` | `SourceUnavailableError` |
-| it answers anything else: another status, a body that is not JSON, postings that are not where they were | `UnexpectedAnswerError` |
+| it answers anything else: another status, a body that is not JSON, or not XML where a feed is read, postings that are not where they were | `UnexpectedAnswerError` |
+| it answers a page of its list or one of its postings with any of the above | the same error, for the whole company |
 | it answers with a posting the connector cannot read: a key that is missing, a value of another type, no text | `UnexpectedAnswerError`, for the whole answer |
 
 - **An answer is read strictly** ([ADR-0020](adr/0020-an-answer-with-one-unreadable-posting-is-refused-whole.md)).
@@ -296,6 +301,21 @@ what each status means, and the error of the domain for everything that goes wro
   was closed. A key the source adds is ignored, and kept in `raw`. An answer that gives one identifier
   to two postings is refused the same way: the identifier is what makes a posting the same from one run
   to the next.
+- **A company is read whole, in one request or in several**
+  ([ADR-0029](adr/0029-a-company-may-take-several-requests-and-is-read-whole.md)). A source may show its
+  postings in pages, or give the text of each at an address of its own: every request is one of the
+  client, at its pace, and one that fails refuses the company for that run. A posting shown again on
+  the next page exactly as it was is kept once; a source that answers every page with the same one, or
+  a list whose count changes while it is read, is refused.
+- **A site is named by its host.** A connector that reads the career site of a company asks for the
+  host of that site, `careers.acme.example`, and writes the address around it, over HTTPS
+  ([ADR-0030](adr/0030-three-more-sources-read-without-a-key.md)). A value with a scheme, a path, a port
+  or a login, or the number of a machine, is refused when the watchlist is read.
+- **A feed is read as XML that may do nothing**
+  ([ADR-0028](adr/0028-defusedxml-reads-the-xml-of-a-source.md)). `Reading.feed` reads it through
+  defusedxml, which no other module of the package imports: a feed that declares a document type or
+  entities of its own is refused unread. An item of a feed is kept as JSON, each element under its
+  name.
 - **The text is the markup of the source.** A posting keeps the HTML the company wrote; turning it into
   plain words belongs to the step that reads it. Its content hash changes when that text does.
 - **The registry** ([ADR-0019](adr/0019-a-registry-of-connectors-checked-when-the-watchlist-is-read.md)).
@@ -306,18 +326,32 @@ what each status means, and the error of the domain for everything that goes wro
 - **The tests** read invented answers, one file per source and per case
   ([ADR-0018](adr/0018-the-answers-the-tests-read-are-invented.md)): a usual answer, an empty one, a
   company the source does not know, a posting without a place. They go through the registry, so a
-  connector that is added is held to the same promises.
+  connector that is added is held to the same promises. `tests/boards.py` shows the company of the
+  example at each source, at every address its connector asks: the rules of a site, the pages of a
+  list, each posting of it.
 
 #### The sources that are read
 
-Each of the three publishes the postings of a company at a documented address, for programs, without a
-key. One request returns them all, with their text.
+Each of the six publishes the postings of a company at a documented address, for programs, without a
+key. Four are read on a host of the source, and find a company by a name; two are read on the career
+site of the company, and find it by its host
+([ADR-0030](adr/0030-three-more-sources-read-without-a-key.md)).
 
 | Connector | Asks | Settings of a company |
 | --- | --- | --- |
 | `greenhouse` | `GET https://boards-api.greenhouse.io/v1/boards/<board>/jobs?content=true` ([Job Board API](https://docs.greenhouse.io/job-board.html)) | `board`: the name of its job board |
 | `lever` | `GET https://api.lever.co/v0/postings/<site>?mode=json`, or `https://api.eu.lever.co/…` ([Postings API](https://github.com/lever/postings-api)) | `site`: the name of its job site; `instance`: `eu` for a company Lever hosts in Europe, left out otherwise |
 | `ashby` | `GET https://api.ashbyhq.com/posting-api/job-board/<board>` ([posting API](https://developers.ashbyhq.com/docs/public-job-posting-api)) | `board`: the name of its job board |
+| `smartrecruiters` | `GET https://api.smartrecruiters.com/v1/companies/<company>/postings?offset=0&limit=100`, page after page, then `…/postings/<id>` for each posting ([Posting API](https://developers.smartrecruiters.com/docs/posting-api)) | `company`: its identifier, the last part of the address of its career page; `country`: the code of a country, `fr`, to read the postings of that country only, left out otherwise |
+| `recruitee` | `GET https://<site>/api/offers/`, after the `robots.txt` of the site ([Careers Site API](https://docs.recruitee.com/reference/offers)) | `site`: the host of its career site, `acme.recruitee.com` or a domain of the company |
+| `teamtailor` | `GET https://<site>/jobs.rss?offset=0&per_page=100`, page after page, after the `robots.txt` of the site ([RSS feed](https://support.teamtailor.com/en/articles/11171756-rss-feed-how-to-guide)) | `site`: the host of its career site, `acme.teamtailor.com` or a domain of the company |
+
+| Connector | Requests to read one company |
+| --- | --- |
+| `greenhouse`, `lever`, `ashby` | one |
+| `recruitee` | two: the rules of the site, then every offer |
+| `teamtailor` | the rules of the site, then one for each hundred jobs, until a page is not full |
+| `smartrecruiters` | one for each hundred postings, then one for each posting: the list has no text |
 
 | Field of a posting | `greenhouse` | `lever` | `ashby` |
 | --- | --- | --- | --- |
@@ -330,7 +364,33 @@ key. One request returns them all, with their text.
 | `published_at` | `first_published` | `createdAt`, milliseconds since 1970 | `publishedAt` |
 | `updated_at` | `updated_at` | none | none |
 
+| Field of a posting | `smartrecruiters` | `recruitee` | `teamtailor` |
+| --- | --- | --- | --- |
+| the postings | the list under `content` of each page; then each posting at its own address | the list under `offers` | the `item` elements of the `channel` of each page |
+| `source_id` | `id` | `id`, a number, as text | `guid` |
+| `title` | `name` | `title` | `title` |
+| `place` | `location.fullLocation`, or `city`, `region` and the code of `country` | the city and the country of each of `locations`; or `city` and `country` of the offer; or `location` | the `tt:city` and the `tt:country` of each `tt:location`, or its `tt:name` |
+| `url` | `postingUrl` | `careers_url` | `link` |
+| `text` | each of `jobAd.sections` under its title: the company, the job, the qualifications, the rest | `description`, then `requirements` | `description` |
+| `published_at` | `releasedDate` | `published_at`, written `2026-12-01 09:30:00 UTC` | `pubDate`, written as mail writes a date |
+| `updated_at` | none | `updated_at` | none |
+| `raw` | the posting as its own address shows it | the offer | the item, as JSON: each element under its name, `tt:locations` as a list |
+
 A place that is missing, null or empty is no place: the posting is kept, with `place` left out.
+
+What is particular to one of them:
+
+- **SmartRecruiters does not say that it does not know a company.** An identifier nobody has is
+  answered as a company without postings is: an empty list, and no error. A company that shows nothing
+  there may be a name written wrong.
+- **SmartRecruiters is asked once per posting**, at every run. A posting that answers `404` at its own
+  address left after the list was read, and is left out; `country` keeps a large company short.
+- **Recruitee closes on 10 February 2027.** Its documentation says that every call then needs a token
+  only the company can make. A company read there is from then on reported as refused, at every run,
+  until the connector reads another way or is removed.
+- **Teamtailor is read through its feed**, since its API asks for a key of the company.
+- **The `robots.txt` of `api.smartrecruiters.com` is not read**, as that of no host a source documents
+  for programs is ([ADR-0027](adr/0027-robots-txt-is-read-on-the-site-of-a-company.md)).
 
 #### The sources to come
 
@@ -338,11 +398,18 @@ A place that is missing, null or empty is no place: the posting is kept, with `p
 
 | Order | Kind | Read through | A model is needed |
 | :---: | --- | --- | --- |
-| 1 | The other applicant tracking systems with a public API: SmartRecruiters, Recruitee, Teamtailor | the JSON address each of them publishes for the postings of a company | no |
-| 2 | Job boards: Welcome to the Jungle | the interface its own pages call | no |
-| 3 | The public employment service: France Travail | its API for job offers, with a key | no |
-| 4 | Career sites of large companies: Workday, SuccessFactors, a system of their own | the JSON address the site calls, found by the scout agent | to configure, not to read |
-| 5 | Job alerts received by email | the messages of a mailbox | no |
+| 1 | Job boards: Welcome to the Jungle | the interface its own pages call | no |
+| 2 | The public employment service: France Travail | its API for job offers, with a key | no |
+| 3 | Career sites of large companies: Workday, SuccessFactors, a system of their own | the JSON address the site calls, found by the scout agent | to configure, not to read |
+| 4 | Job alerts received by email | the messages of a mailbox | no |
+
+Two things are known to come for the sources that are read:
+
+- **Recruitee after 10 February 2027.** The connector is read through what a company still publishes
+  without a token, or removed, in a decision record of its own.
+- **Only what is new at SmartRecruiters.** The text of a posting that is already kept is asked again at
+  every run. Asking only for what is new or changed needs the store to tell a connector what it holds
+  ([ADR-0029](adr/0029-a-company-may-take-several-requests-and-is-read-whole.md)).
 
 The settings of every company form the watchlist, a [private file](#-configuration-and-secrets); the
 repository holds an example of it.
@@ -540,7 +607,7 @@ Everything about the person is configuration, and none of it is in the repositor
   settings that one asks for.
 
   ```text
-  conf/local/watchlist.toml:4: connector: the package has no connector of this name; it has ashby, greenhouse, lever
+  conf/local/watchlist.toml:4: connector: the package has no connector of this name; it has ashby, greenhouse, lever, recruitee, smartrecruiters, teamtailor
   conf/local/watchlist.toml:12: settings.bord: this key is not known here
   ```
 
@@ -586,10 +653,14 @@ Everything about the person is configuration, and none of it is in the repositor
 │   │   ├── sources/                        the connectors, and the registry that names them
 │   │   │   ├── connector.py                what every connector is: a name, its settings, the port
 │   │   │   ├── reading.py                  what the connectors share: a status or an answer that
-│   │   │   │                               cannot be read becomes an error of the domain
+│   │   │   │                               cannot be read becomes an error of the domain; a list
+│   │   │   │                               read in pages, a feed, the host of a site
 │   │   │   ├── greenhouse.py               the Job Board API of Greenhouse
 │   │   │   ├── lever.py                    the Postings API of Lever
-│   │   │   └── ashby.py                    the posting API of Ashby
+│   │   │   ├── ashby.py                    the posting API of Ashby
+│   │   │   ├── smartrecruiters.py          the Posting API of SmartRecruiters: a list, then each posting
+│   │   │   ├── recruitee.py                the Careers Site API of Recruitee, on the site of a company
+│   │   │   └── teamtailor.py               the RSS feed of a career site of Teamtailor
 │   │   └── postgres/                       the store on PostgreSQL, in plain SQL
 │   │       ├── connection.py               a connection, and an address that is never shown
 │   │       ├── schema.py                   the migrations: which are waiting, and how one is applied
@@ -621,6 +692,8 @@ Everything about the person is configuration, and none of it is in the repositor
 │   ├── fakes.py                            what the tests give in place of the world: a source and a
 │   │                                       network that answer from a script, a host per source, a
 │   │                                       clock that does not wait, a store in memory
+│   ├── boards.py                           the board of the example company at each source: what it
+│   │                                       shows, and what the source answers at each address
 │   └── answers/                            the invented answers of the sources: a folder per connector,
 │                                           a file per case
 ├── conf/
@@ -653,7 +726,7 @@ The package is laid out in layers, with the domain in the middle and the outside
 or output; `ports/` says what the domain asks of a source and of a store, and later of a model, a
 notifier and a tracker. `settings.py` stands at the edge: it reads the environment and the private files, and hands
 the domain its typed objects, and holds the watchlist to the connectors of the package. `adapters/`
-holds what speaks to the outside world: today the HTTP client, the connectors of three sources and the
+holds what speaks to the outside world: today the HTTP client, the connectors of six sources and the
 store on PostgreSQL, then the connectors of the other sources and an adapter for Claude, Telegram and
 Notion.
 `pipeline/` holds the steps: today collection, which works through the two ports it is given and

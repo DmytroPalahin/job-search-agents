@@ -1,0 +1,71 @@
+{
+  "id": "744000099000101",
+  "name": "Route Planning Engineer",
+  "uuid": "0f8b6a52-3c1d-4e7a-9b20-5d1c7e4a0101",
+  "refNumber": "REF101A",
+  "company": {
+    "identifier": "hooli-freight-example",
+    "name": "Hooli Freight"
+  },
+  "releasedDate": "2026-12-02T08:15:00.000Z",
+  "location": {
+    "city": "Rotterdam",
+    "region": "South Holland",
+    "country": "nl",
+    "remote": false,
+    "hybrid": true,
+    "latitude": "51.9244",
+    "longitude": "4.4777",
+    "fullLocation": "Rotterdam, South Holland, Netherlands"
+  },
+  "industry": {
+    "id": "transportation_trucking_railroad",
+    "label": "Transportation/Trucking/Railroad"
+  },
+  "department": {
+    "id": "3001",
+    "label": "Engineering"
+  },
+  "function": {
+    "id": "engineering",
+    "label": "Engineering"
+  },
+  "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+  },
+  "experienceLevel": {
+    "id": "mid_senior_level",
+    "label": "Mid-Senior Level"
+  },
+  "customField": [],
+  "visibility": "PUBLIC",
+  "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+  },
+  "postingUrl": "https://jobs.smartrecruiters.com/hooli-freight-example/744000099000101-route-planning-engineer",
+  "applyUrl": "https://jobs.smartrecruiters.com/hooli-freight-example/744000099000101-route-planning-engineer?oga=true",
+  "active": true,
+  "jobAd": {
+    "sections": {
+      "companyDescription": {
+        "title": "Company Description",
+        "text": "<p>Hooli Freight moves containers between ports and warehouses, and tells its customers where each one is.</p>"
+      },
+      "jobDescription": {
+        "title": "Job Description",
+        "text": "<p>Trucks leave late when a route is planned badly. You write what plans them, and you <strong>measure</strong> what it saves.</p>"
+      },
+      "qualifications": {
+        "title": "Qualifications",
+        "text": "<ul><li>Python or Kotlin, in production</li><li>A taste for graphs and for timetables</li></ul>"
+      },
+      "additionalInformation": {
+        "title": "Additional Information",
+        "text": "<p>Two days a week in Rotterdam. More about the team: <a href=\"https://hooli-freight.example/engineering\">hooli-freight.example/engineering</a>.</p>"
+      }
+    }
+  }
+}

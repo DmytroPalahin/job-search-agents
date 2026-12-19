@@ -1,0 +1,61 @@
+{
+  "id": "744000099000103",
+  "name": "Support Engineer, Tracking",
+  "uuid": "c2d47f80-1e96-4a3b-b5c1-9f0a3d8e0103",
+  "refNumber": "REF103C",
+  "company": {
+    "identifier": "hooli-freight-example",
+    "name": "Hooli Freight"
+  },
+  "releasedDate": "2026-12-11T07:05:00.000Z",
+  "location": {
+    "remote": true,
+    "hybrid": false
+  },
+  "industry": {
+    "id": "transportation_trucking_railroad",
+    "label": "Transportation/Trucking/Railroad"
+  },
+  "department": {
+    "id": "3003",
+    "label": "Support"
+  },
+  "function": {
+    "id": "engineering",
+    "label": "Engineering"
+  },
+  "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+  },
+  "experienceLevel": {
+    "id": "mid_senior_level",
+    "label": "Mid-Senior Level"
+  },
+  "customField": [],
+  "visibility": "PUBLIC",
+  "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+  },
+  "postingUrl": "https://jobs.smartrecruiters.com/hooli-freight-example/744000099000103-support-engineer-tracking",
+  "applyUrl": "https://jobs.smartrecruiters.com/hooli-freight-example/744000099000103-support-engineer-tracking?oga=true",
+  "active": true,
+  "jobAd": {
+    "sections": {
+      "companyDescription": {
+        "title": "Company Description",
+        "text": "<p>Hooli Freight moves containers between ports and warehouses, and tells its customers where each one is.</p>"
+      },
+      "jobDescription": {
+        "title": "Job Description",
+        "text": "<p>When a customer cannot find a container, you can. From wherever you work.</p>"
+      },
+      "qualifications": {
+        "title": "Qualifications",
+        "text": "<ul><li>You read logs before you ask</li></ul>"
+      }
+    }
+  }
+}

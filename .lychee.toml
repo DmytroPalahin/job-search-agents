@@ -77,6 +77,11 @@ exclude = [
     # the compare links of CHANGELOG.md name the tag of the release being
     # prepared, which does not exist yet; tools/changelog.py checks them
     '^https://github\.com/DmytroPalahin/job-search-agents/compare/',
+
+    # the invented answers of the tests (tests/answers/) link to the career
+    # site of a company that no source has: its name ends with -example, and
+    # a test holds every answer to that
+    '^https://[a-z0-9-]+-example\.',
 ]
 
 # ---- optional (depends on the project) ----

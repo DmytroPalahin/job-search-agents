@@ -225,15 +225,17 @@ def a_client(*replies: Reply | Exception) -> tuple[HttpClient, Script, Clock]:
 
 class Hosts:
     """Several sources at once, at the level of HTTP: each host answers from a script
-    of its own, so that a run can read three companies and fail on one of them.
+    of its own, so that a run can read several companies and fail on one of them.
 
-    A host that was given no reply is one the code under test should not have asked:
-    the test fails on it.
+    A host is given one reply, which it makes to every request, or the `Routes` of a
+    source that is asked more than one address. A host that was given nothing is one
+    the code under test should not have asked: the test fails on it.
     """
 
-    def __init__(self, replies: Mapping[str, Reply | Exception]) -> None:
-        self.scripts: dict[str, Script] = {
-            host: Script(reply) for host, reply in replies.items()
+    def __init__(self, replies: Mapping[str, Reply | Exception | Routes]) -> None:
+        self.scripts: dict[str, Script | Routes] = {
+            host: reply if isinstance(reply, Routes) else Script(reply)
+            for host, reply in replies.items()
         }
         self.clock: Clock = Clock()
         # how many clients were made on these hosts
@@ -243,7 +245,7 @@ class Hosts:
         return self.scripts[request.url.host](request)
 
     def answer(self, *, host: str, reply: Reply | Exception) -> None:
-        """Give a host another reply to make from now on."""
+        """Give a host another reply to make from now on, to whatever it is asked."""
         self.scripts[host] = Script(reply)
 
     def client(self) -> HttpClient:

@@ -8,17 +8,30 @@
 #   connector   the kind of source that publishes its postings
 #   settings    what the connector needs to find the company at that source
 #
-# The connectors, and what each one asks for: the name is the last part of the address
-# of the job board of the company.
+# The connectors, and what each one asks for. The first four find a company by a name:
+# the last part of the address of its job board.
 #
-#   greenhouse  `board`: acme in https://job-boards.greenhouse.io/acme
-#   lever       `site`: acme in https://jobs.lever.co/acme
-#               `instance`: "eu" when the address is https://jobs.eu.lever.co/acme,
-#               and left out otherwise
-#   ashby       `board`: acme in https://jobs.ashbyhq.com/acme
+#   greenhouse       `board`: acme in https://job-boards.greenhouse.io/acme
+#   lever            `site`: acme in https://jobs.lever.co/acme
+#                    `instance`: "eu" when the address is
+#                    https://jobs.eu.lever.co/acme, and left out otherwise
+#   ashby            `board`: acme in https://jobs.ashbyhq.com/acme
+#   smartrecruiters  `company`: Acme in https://careers.smartrecruiters.com/Acme
+#                    `country`: the code of a country, "fr", to read the postings of
+#                    that country only, and left out to read them all: every posting
+#                    costs a request of its own, at every run
+#
+# The last two read the career site of the company itself, and find it by its host:
+# what stands between https:// and the first / of its address, and nothing else.
+#
+#   recruitee        `site`: acme.recruitee.com, or the domain of the company when its
+#                    site is there, careers.acme.example
+#   teamtailor       `site`: acme.teamtailor.com, or the domain of the company
 #
 # A connector the package does not have, or a setting it does not ask for, is refused
-# when the file is read, with its line.
+# when the file is read, with its line. A name the source does not know is said at the
+# first run, except by SmartRecruiters, which answers it as a company with no posting:
+# a company that shows none there may be a name written wrong.
 
 [[companies]]
 name = "Acme Robotics"
@@ -34,3 +47,18 @@ settings = { site = "globex-analytics-example" }
 name = "Initech Cloud"
 connector = "ashby"
 settings = { board = "initech-cloud-example" }
+
+[[companies]]
+name = "Hooli Freight"
+connector = "smartrecruiters"
+settings = { company = "hooli-freight-example" }
+
+[[companies]]
+name = "Vandelay Health"
+connector = "recruitee"
+settings = { site = "vandelay-health-example.recruitee.com" }
+
+[[companies]]
+name = "Wonka Energy"
+connector = "teamtailor"
+settings = { site = "wonka-energy-example.teamtailor.com" }

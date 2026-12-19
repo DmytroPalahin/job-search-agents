@@ -75,11 +75,21 @@ def test_a_connector_reads_a_documented_host_unless_it_says_otherwise() -> None:
     assert Connector.on_a_site is False
 
 
-def test_no_connector_of_the_package_reads_the_site_of_a_company() -> None:
-    assert [name for name, connector in CONNECTORS.items() if connector.on_a_site] == []
+# the connectors of the package that read a host their source documents
+ON_A_HOST: list[str] = sorted(
+    name for name, connector in CONNECTORS.items() if not connector.on_a_site
+)
 
 
-@pytest.mark.parametrize(argnames="name", argvalues=sorted(CONNECTORS))
+def test_two_connectors_of_the_package_read_the_site_of_a_company() -> None:
+    """Recruitee and Teamtailor are read on the career site of each company; the
+    others on a host of their source, SmartRecruiters among them (ADR-0027).
+    """
+    assert ON_A_HOST == ["ashby", "greenhouse", "lever", "smartrecruiters"]
+    assert sorted(set(CONNECTORS) - set(ON_A_HOST)) == ["recruitee", "teamtailor"]
+
+
+@pytest.mark.parametrize(argnames="name", argvalues=ON_A_HOST)
 def test_a_connector_of_a_documented_host_does_not_ask_for_the_rules(name: str) -> None:
     routes: Routes = Routes({}, otherwise=Reply(status=404))
     client, _ = a_client_on(routes)

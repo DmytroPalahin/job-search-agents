@@ -111,13 +111,17 @@ person is committed, and none is pasted into an issue or a pull request.
 
 | What | Where |
 | --- | --- |
-| The body of an answer, as the source sends it | `tests/answers/<connector>/<case>.json`, or `.txt` for a body that is not JSON |
+| The body of an answer, as the source sends it | `tests/answers/<connector>/<case>.json`; `.xml` for a feed, `.txt` or `.html` for a body that is neither |
 | The cases every connector has | `usual`, `empty`, `unknown-company`, `no-place` |
+| The answers of a source that gives each posting at an address of its own | `tests/answers/smartrecruiters/postings/<id>.json`, one for each posting a recorded list names |
+| The addresses an answer in `.xml` or `.html` links to, which the link check would follow | a host whose first name ends with `-example`: `.lychee.toml` leaves these out |
 | The status of the answer, and the address it is expected at | the test that gives the answer to the client |
 | The script that answers in place of the network, and the clock that counts the waits | `Script`, `Clock` and `a_client` in `tests/fakes.py` |
 | A connector on that script, the company of the example it is asked for, and the body of a recorded answer | `a_connector`, `example_company` and `recorded` in `tests/fakes.py` |
 | Several sources at once, each host answering from a script of its own | `Hosts` in `tests/fakes.py` |
 | A source that answers by address, for code that asks more than one: the rules of a site, then its postings | `Routes` and `a_client_on` in `tests/fakes.py` |
+| The board of the example company at a source: its postings, which a test changes, and the answers of the source around them, at every address the connector asks | `Board`, `a_board` and `BOARDS` in `tests/boards.py` |
+| A connector on a source that makes one reply to whatever it is asked, after the rules of its site | `a_connector_told` in `tests/boards.py` |
 | What every connector owes the port, checked for each one of the registry | `tests/test_connectors.py` |
 | Which key of a source becomes which field | `tests/test_<connector>.py` |
 
@@ -138,7 +142,8 @@ To record an answer, or to renew one after a source changed its shape:
    the names and the mail addresses of people; the identifiers; the part of each address that names the
    company. The host of the source stays, so that the address has the form the source writes.
 4. Write the file under the name of its case, and the test that reads it: what the connector returns for
-   this answer, field by field.
+   this answer, field by field. A new source also gets its `Board` in `tests/boards.py`, with the
+   addresses its documentation gives for the company of the example: the shared tests read it.
 5. Delete the real answer, and say in the pull request, under **What no check covers**, what was compared
    with a real answer and what was taken from the documentation alone.
 
