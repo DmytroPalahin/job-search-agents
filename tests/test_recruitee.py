@@ -130,9 +130,7 @@ def test_an_offer_with_no_text_at_all_refuses_the_answer(nothing: Any) -> None:
     board.postings[1] |= {"description": nothing, "requirements": nothing}
     with pytest.raises(UnexpectedAnswerError) as raised:
         board.read()
-    assert raised.value.reason == (
-        "posting 2 (id 2190102): text: String should match pattern '\\S'"
-    )
+    assert raised.value.reason == ("posting 2 (id 2190102): text: this text is empty")
 
 
 @pytest.mark.parametrize(
@@ -232,20 +230,20 @@ def test_an_offer_without_the_keys_of_its_place_or_of_its_dates_is_still_one() -
 @pytest.mark.parametrize(
     argnames=("key", "value", "said"),
     argvalues=[
-        ("id", "k3x7q", "id: Input should be a valid integer"),
-        ("published_at", "yesterday", "published_at: Input should be a valid datetime"),
+        ("id", "k3x7q", "id: this is not a whole number"),
+        ("published_at", "yesterday", "published_at: this is not a date with its time"),
         (
             "published_at",
             "2026-12-01 09:30:00",
-            "published_at: Input should have timezone info",
+            "published_at: this date does not say its time zone",
         ),
-        ("locations", "Utrecht", "locations: Input should be a valid tuple"),
+        ("locations", "Utrecht", "locations: this is not a list"),
         (
             "locations",
             [{"city": 7}],
-            "locations.0.city: Input should be a valid string",
+            "locations.0.city: this is not a text",
         ),
-        ("description", 7, "description: Input should be a valid string"),
+        ("description", 7, "description: this is not a text"),
     ],
     ids=[
         "an identifier that is not a number",

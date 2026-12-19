@@ -233,9 +233,7 @@ def test_a_posting_with_no_text_at_all_refuses_the_answer() -> None:
     board.postings[1]["jobAd"] = {"sections": {"jobDescription": {"text": " "}}}
     with pytest.raises(UnexpectedAnswerError) as raised:
         board.read()
-    assert raised.value.reason == (
-        f"posting 2 (id {SECOND}): text: String should match pattern '\\S'"
-    )
+    assert raised.value.reason == (f"posting 2 (id {SECOND}): text: this text is empty")
 
 
 @pytest.mark.parametrize(
@@ -285,21 +283,21 @@ def test_a_posting_without_its_place_or_its_date_is_still_one() -> None:
 @pytest.mark.parametrize(
     argnames=("key", "value", "said"),
     argvalues=[
-        ("releasedDate", "yesterday", "releasedDate: Input should be a valid datetime"),
+        ("releasedDate", "yesterday", "releasedDate: this is not a date with its time"),
         (
             "releasedDate",
             "2026-12-09T13:40:00",
-            "releasedDate: Input should have timezone info",
+            "releasedDate: this date does not say its time zone",
         ),
-        ("jobAd", None, "jobAd: Input should be a valid dictionary"),
+        ("jobAd", None, "jobAd: this is not an object"),
         ("jobAd", {}, "jobAd.sections: this key is missing"),
         (
             "jobAd",
             {"sections": {"jobDescription": {"text": 7}}},
-            "jobAd.sections.jobDescription.text: Input should be a valid string",
+            "jobAd.sections.jobDescription.text: this is not a text",
         ),
-        ("location", "Antwerp", "location: Input should be a valid dictionary"),
-        ("postingUrl", "ftp://elsewhere.example/job", "url: Value error, an address"),
+        ("location", "Antwerp", "location: this is not an object"),
+        ("postingUrl", "ftp://elsewhere.example/job", "url: an address"),
     ],
     ids=[
         "a date that is not one",
@@ -514,8 +512,8 @@ def test_a_page_that_fails_refuses_the_company_before_any_posting_is_asked() -> 
     argnames=("listed", "said"),
     argvalues=[
         ({"name": "Engineer"}, "posting 2: id: this key is missing"),
-        ({"id": 7}, "posting 2 (id 7): id: Input should be a valid string"),
-        ({"id": None}, "posting 2: id: Input should be a valid string"),
+        ({"id": 7}, "posting 2 (id 7): id: this is not a text"),
+        ({"id": None}, "posting 2: id: this is not a text"),
     ],
     ids=["no identifier", "a number for an identifier", "a null for an identifier"],
 )
