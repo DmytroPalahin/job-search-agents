@@ -51,6 +51,14 @@ configuration may change in a **minor** version; a **patch** version fixes a bug
   for, is refused when the watchlist is read, with its line. An answer with a posting that cannot be
   read is refused whole, and a source that does not answer has an error of its own,
   `SourceUnavailableError`.
+- Three more connectors: SmartRecruiters, Recruitee and Teamtailor, each read through what it documents
+  without a key. SmartRecruiters is read through its Posting API: `company` names the company, the
+  list is read page after page and each posting at its own address, and `country = "fr"` keeps the
+  reading to one country. Recruitee and Teamtailor are read on the career site of the company, named
+  by its host in `site`, after its `robots.txt`: the Careers Site API of the first, the RSS feed of the
+  second, read through defusedxml. A company that takes several requests is read whole or refused. An
+  identifier SmartRecruiters does not know reads as an empty board, and Recruitee asks for a token of
+  the company from 10 February 2027.
 - The store: the postings are kept in PostgreSQL, through a port, `Store`, and its adapter on psycopg,
   in plain SQL. A posting collected twice is kept once; one whose content changed gets a new version
   and keeps the others; one its source no longer returns is marked as gone, and no longer is when it
