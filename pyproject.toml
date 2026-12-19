@@ -35,6 +35,7 @@ classifiers = [
 # httpx2 speaks HTTP for the connectors, inside one module (docs/adr/0016)
 # psycopg speaks to PostgreSQL for the store, inside one folder (docs/adr/0022)
 dependencies = [
+    "defusedxml>=0.7.1",
     "httpx2>=2.18",
     "psycopg[binary]>=3.3",
     "pydantic>=2.14",
