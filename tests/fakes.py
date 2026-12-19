@@ -30,7 +30,7 @@ from hustleops.settings import read_watchlist
 from tools import ROOT
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
     from hustleops.adapters.sources.connector import Connector
 
@@ -158,18 +158,68 @@ class Script:
         )
 
 
+class Routes:
+    """A source that answers by address, at the level of HTTP: what a test gives the
+    client when the code under test asks more than one address, the rules of a site
+    and then its postings, a list and then each of its items.
+
+    It is given a reply for each address, written whole, and makes it as often as
+    the address is asked. An address it was given nothing for gets the reply of
+    `otherwise`, and fails the test when there is none: the code under test asked
+    what it should not have.
+    """
+
+    def __init__(
+        self,
+        replies: Mapping[str, Reply | Exception],
+        *,
+        otherwise: Reply | Exception | None = None,
+    ) -> None:
+        self.replies: dict[str, Reply | Exception] = dict(replies)
+        self.otherwise: Reply | Exception | None = otherwise
+        # the requests it received, in order
+        self.requests: list[httpx2.Request] = []
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        turn: Reply | Exception | None = self.replies.get(
+            str(request.url), self.otherwise
+        )
+        assert turn is not None, f"the test gave no reply for {request.url}"
+        if isinstance(turn, Exception):
+            raise turn
+        return httpx2.Response(
+            status_code=turn.status, headers=turn.headers, content=turn.body
+        )
+
+    @property
+    def asked(self) -> list[str]:
+        """The addresses that were asked, in order."""
+        return [str(request.url) for request in self.requests]
+
+
+def a_client_on(
+    source: Callable[[httpx2.Request], httpx2.Response],
+) -> tuple[HttpClient, Clock]:
+    """The client of the connectors, on a source a test wrote, with the clock that
+    counted its waits.
+    """
+    clock: Clock = Clock()
+    client: HttpClient = HttpClient(
+        transport=httpx2.MockTransport(handler=source),
+        clock=clock,
+        sleep=clock.sleep,
+        now=clock.now,
+    )
+    return client, clock
+
+
 def a_client(*replies: Reply | Exception) -> tuple[HttpClient, Script, Clock]:
     """The client of the connectors, on a source that makes these replies, with the
     script that received its requests and the clock that counted its waits.
     """
     script: Script = Script(*replies)
-    clock: Clock = Clock()
-    client: HttpClient = HttpClient(
-        transport=httpx2.MockTransport(handler=script),
-        clock=clock,
-        sleep=clock.sleep,
-        now=clock.now,
-    )
+    client, clock = a_client_on(script)
     return client, script, clock
 
 
