@@ -103,8 +103,8 @@ The rules the design follows:
 
 > [!NOTE]
 > The project is at its beginning. Its first step works: `hustleops collect` reads the companies of
-> a watchlist at Greenhouse, Lever and Ashby, and keeps their postings and their history in
-> PostgreSQL. The rest of the pipeline above is the design the roadmap builds, one milestone at a
+> a watchlist at Greenhouse, Lever, Ashby, SmartRecruiters, Recruitee and Teamtailor, and keeps their
+> postings and their history in PostgreSQL. The rest of the pipeline above is the design the roadmap builds, one milestone at a
 > time.
 
 | # | Milestone | What it brings | State |
@@ -152,17 +152,21 @@ the schema is up to date: 1 of 1 migrations, 1 applied now
 Once the watchlist names the companies to follow and `.env` the database
 ([Configuration](#-configuration)), `hustleops collect` reads each company at its source and keeps its
 postings. It prints one line per company: the postings it read, and how many of them are new, changed,
-gone and back since the run before. Here, the first run of a watchlist of three companies:
+gone and back since the run before. Here, the first run of a watchlist of six companies, one at each
+source:
 
 ```console
 $ uv run --env-file .env hustleops collect
-run 1, started 2026-12-18 08:00 UTC: 3 of 3 companies read
+run 1, started 2026-12-18 08:00 UTC: 6 of 6 companies read
 
-company           connector   read  new  changed  gone  back
-Acme Robotics     greenhouse     2    2        0     0     0
-Globex Analytics  lever          2    2        0     0     0
-Initech Cloud     ashby          2    2        0     0     0
-total                            6    6        0     0     0
+company           connector        read  new  changed  gone  back
+Acme Robotics     greenhouse          2    2        0     0     0
+Globex Analytics  lever               2    2        0     0     0
+Initech Cloud     ashby               2    2        0     0     0
+Hooli Freight     smartrecruiters     2    2        0     0     0
+Vandelay Health   recruitee           2    2        0     0     0
+Wonka Energy      teamtailor          2    2        0     0     0
+total                                12   12        0     0     0
 ```
 
 A company that cannot be read does not stop the others. It is reported with the name of the error and
@@ -170,14 +174,17 @@ its reason, and with how long it has lasted; what was kept of it is not touched:
 
 ```console
 $ uv run --env-file .env hustleops collect
-run 4, started 2026-12-21 08:00 UTC: 2 of 3 companies read
+run 4, started 2026-12-21 08:00 UTC: 5 of 6 companies read
 
-company           connector   read  new  changed  gone  back
-Acme Robotics     greenhouse     2    0        0     0     0
-Globex Analytics  lever       not read: SourceRefusedError: the source asks for a login or forbids (403)
-                              not read for 2 runs in a row, last read on 2026-12-19 08:00 UTC
-Initech Cloud     ashby          2    0        0     0     0
-total                            4    0        0     0     0
+company           connector        read  new  changed  gone  back
+Acme Robotics     greenhouse          2    0        0     0     0
+Globex Analytics  lever            not read: SourceRefusedError: the source asks for a login or forbids (403)
+                                   not read for 2 runs in a row, last read on 2026-12-19 08:00 UTC
+Initech Cloud     ashby               2    0        0     0     0
+Hooli Freight     smartrecruiters     2    0        0     0     0
+Vandelay Health   recruitee           2    0        0     0     0
+Wonka Energy      teamtailor          2    0        0     0     0
+total                                10    0        0     0     0
 ```
 
 - `--company NAME` reads one company of the watchlist, `--source CONNECTOR` the companies of one
@@ -208,9 +215,21 @@ cp .env.example .env                             # then give a token its value: 
 
 - A file that does not fit is refused with the line and the reason, for every mistake at once:
   `conf/local/watchlist.toml:9: conector: this key is not known here`.
-- A company of the watchlist names its connector, `greenhouse`, `lever` or `ashby`, and gives the
-  settings that one asks for: the example shows them. Another name, or another setting, is refused
-  the same way.
+- A company of the watchlist names its connector and gives the settings that one asks for: the
+  example shows them. Another name, or another setting, is refused the same way.
+
+  | Connector | A company is found by |
+  | --- | --- |
+  | `greenhouse`, `ashby` | `board`: the last part of the address of its job board |
+  | `lever` | `site`: the last part of the address of its job site; `instance = "eu"` for a company Lever hosts in Europe |
+  | `smartrecruiters` | `company`: the last part of the address of its career page; `country = "fr"` to read the postings of one country only |
+  | `recruitee`, `teamtailor` | `site`: the host of its career site, as `acme.recruitee.com` or `careers.acme.example` |
+
+- SmartRecruiters answers a name it does not know as a company with no posting: a company that shows
+  `0` there may be a name written wrong. It is also asked once per posting, at every run: `country`
+  keeps a large company short.
+- Recruitee asks for a token of the company from 10 February 2027: a company read there is reported as
+  refused from that day on.
 - `HUSTLEOPS_CONFIG_DIR` names another folder than `conf/local` for the two files.
 - A token is never printed, and the package reads no `.env` by itself: `uv run --env-file .env hustleops`
   gives it its environment.
