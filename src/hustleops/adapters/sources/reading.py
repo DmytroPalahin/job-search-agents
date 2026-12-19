@@ -56,9 +56,30 @@ from hustleops.domain.watchlist import Company
 if TYPE_CHECKING:
     from xml.etree.ElementTree import Element
 
-# the mistake an answer makes most, in the words of the project; any other refusal
-# keeps the words of pydantic
-REASONS: Mapping[str, str] = {"missing": "this key is missing"}
+# what an answer gets wrong, in the words of the project, under the name pydantic gives
+# the mistake; any other refusal keeps the words of pydantic
+REASONS: Mapping[str, str] = {
+    "missing": "this key is missing",
+    "string_type": "this is not a text",
+    # the one pattern of the domain is that of a text with something to read in it
+    "string_pattern_mismatch": "this text is empty",
+    "string_too_short": "this text is empty",
+    "int_type": "this is not a whole number",
+    "int_parsing": "this is not a whole number",
+    "int_from_float": "this is not a whole number",
+    "bool_type": "this is neither true nor false",
+    "bool_parsing": "this is neither true nor false",
+    "dict_type": "this is not an object",
+    "model_type": "this is not an object",
+    "list_type": "this is not a list",
+    "tuple_type": "this is not a list",
+    "datetime_type": "this is not a date with its time",
+    "datetime_parsing": "this is not a date with its time",
+    "datetime_from_date_parsing": "this is not a date with its time",
+    "timezone_aware": "this date does not say its time zone",
+}
+# how pydantic starts the sentence of a rule of the project, which says it all alone
+A_RULE: str = "Value error, "
 # the statuses by which a source says that it wants a login, or forbids
 REFUSALS: frozenset[int] = frozenset({HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN})
 # the name of a host, in small letters: labels of letters, digits and hyphens between
@@ -116,10 +137,12 @@ class ShownInCamelCase(Shown):
 
 
 def said(*, error: ValidationError) -> str:
-    """What pydantic refused first, in one line: the key, and why."""
+    """What pydantic refused first, in one line: the key, and why, in the words of
+    the project where it has some.
+    """
     first = error.errors()[0]
     where: str = ".".join(str(object=key) for key in first["loc"])
-    reason: str = REASONS.get(first["type"], first["msg"])
+    reason: str = REASONS.get(first["type"], first["msg"].removeprefix(A_RULE))
     more: int = error.error_count() - 1
     line: str = f"{where}: {reason}" if where else reason
     return f"{line} (and {more} more)" if more else line

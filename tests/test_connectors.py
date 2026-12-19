@@ -569,23 +569,23 @@ REFUSED: list[tuple[str, dict[str, Any], str, list[str]]] = [
     (
         "a title with nothing in it",
         {"TITLE": "   "},
-        "title: String should have at least 1 character",
+        "title: this text is empty",
         NAMES,
     ),
     # a feed holds text and nothing else: a number there is a title
     (
         "a number for a title",
         {"TITLE": 7},
-        "TITLE: Input should be a valid string",
+        "TITLE: this is not a text",
         IN_JSON,
     ),
     (
         "an address that is not one of the web",
         {"ADDRESS": "javascript:alert(1)"},
-        "url: Value error, an address starts with http:// or https:// and names a host",
+        "url: an address starts with http:// or https:// and names a host",
         NAMES,
     ),
-    ("no address", {"ADDRESS": None}, "ADDRESS: Input should be a valid string", NAMES),
+    ("no address", {"ADDRESS": None}, "ADDRESS: this is not a text", NAMES),
 ]
 
 

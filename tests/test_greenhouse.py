@@ -120,13 +120,17 @@ def test_the_dates_are_none_when_the_source_gives_none() -> None:
         (
             "updated_at",
             "2026-12-10T14:00:00",
-            "updated_at: Input should have timezone info",
+            "updated_at: this date does not say its time zone",
         ),
-        ("first_published", "last week", "first_published: Input should be a valid"),
-        ("id", "the first", "id: Input should be a valid integer"),
-        ("content", None, "content: Input should be a valid string"),
-        ("content", "  ", "text: String should match pattern"),
-        ("location", "Lyon", "location: Input should be a valid dictionary"),
+        (
+            "first_published",
+            "last week",
+            "first_published: this is not a date with its time",
+        ),
+        ("id", "the first", "id: this is not a whole number"),
+        ("content", None, "content: this is not a text"),
+        ("content", "  ", "text: this text is empty"),
+        ("location", "Lyon", "location: this is not an object"),
     ],
     ids=[
         "a date without an offset",

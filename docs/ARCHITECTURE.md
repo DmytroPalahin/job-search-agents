@@ -301,6 +301,17 @@ error of the domain for everything that goes wrong.
   was closed. A key the source adds is ignored, and kept in `raw`. An answer that gives one identifier
   to two postings is refused the same way: the identifier is what makes a posting the same from one run
   to the next.
+- **The reason is a sentence of the project.** What an answer gets wrong is said in plain words, for
+  whoever watches the companies and never read the model: a key that is missing, a text that is empty,
+  a value that is not a text, a number, a date, an object or a list, a date without its time zone. Any
+  other mistake keeps the words of pydantic.
+
+  ```text
+  posting 2 (id 4102): text: this text is empty
+  posting 5 (id 4310): updated_at: this date does not say its time zone
+  posting 1: id: this key is missing (and 2 more)
+  ```
+
 - **A company is read whole, in one request or in several**
   ([ADR-0029](adr/0029-a-company-may-take-several-requests-and-is-read-whole.md)). A source may show its
   postings in pages, or give the text of each at an address of its own: every request is one of the
@@ -602,14 +613,20 @@ Everything about the person is configuration, and none of it is in the repositor
   conf/local/watchlist.toml:9: conector: this key is not known here
   ```
 
-- **The watchlist and the connectors.** A watchlist that has its shape is then held to
-  [the registry](#the-connectors): each company names a connector of the package, and gives the
-  settings that one asks for.
+- **The watchlist and the connectors.** Each company of a watchlist is also held to
+  [the registry](#the-connectors): it names a connector of the package, and gives the settings that one
+  asks for.
 
   ```text
   conf/local/watchlist.toml:4: connector: the package has no connector of this name; it has ashby, greenhouse, lever, recruitee, smartrecruiters, teamtailor
   conf/local/watchlist.toml:12: settings.bord: this key is not known here
   ```
+
+- **One reading says it all.** What the shape of the file refuses and what the connectors refuse are
+  listed together, in the order of the file: a key written wrong in one company does not put off the
+  connector nobody wrote in another to the next reading. A company whose own name, connector or
+  settings cannot be read is said by the shape alone: there is nothing yet a connector could be asked
+  about.
 
 - **The examples.** A test reads them with the functions that read a private file: an example that no
   longer fits fails the suite. What they name at a source is invented, so that an example copied and run

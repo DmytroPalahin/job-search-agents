@@ -110,8 +110,7 @@ def test_a_posting_with_no_text_at_all_refuses_the_answer() -> None:
     with pytest.raises(UnexpectedAnswerError) as raised:
         read(answer=answer)
     assert raised.value.reason == (
-        "posting 2 (id c93a7e54-18b2-4f06-a5d7-90e1b2c3d4f5): "
-        "text: String should match pattern '\\S'"
+        "posting 2 (id c93a7e54-18b2-4f06-a5d7-90e1b2c3d4f5): text: this text is empty"
     )
 
 
@@ -142,11 +141,11 @@ def test_a_posting_without_its_categories_or_its_date_is_still_one() -> None:
 @pytest.mark.parametrize(
     argnames=("key", "value", "said"),
     argvalues=[
-        ("createdAt", "yesterday", "createdAt: Input should be a valid datetime"),
-        ("id", 7, "id: Input should be a valid string"),
-        ("lists", [{"text": 7}], "lists.0.text: Input should be a valid string"),
-        ("lists", "none", "lists: Input should be a valid tuple"),
-        ("description", None, "description: Input should be a valid string"),
+        ("createdAt", "yesterday", "createdAt: this is not a date with its time"),
+        ("id", 7, "id: this is not a text"),
+        ("lists", [{"text": 7}], "lists.0.text: this is not a text"),
+        ("lists", "none", "lists: this is not a list"),
+        ("description", None, "description: this is not a text"),
     ],
     ids=[
         "a date that is not one",

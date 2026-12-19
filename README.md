@@ -213,7 +213,8 @@ cp conf/example/*.toml conf/local/               # then write yours: git leaves 
 cp .env.example .env                             # then give a token its value: git leaves .env out
 ```
 
-- A file that does not fit is refused with the line and the reason, for every mistake at once:
+- A file that does not fit is refused with the line and the reason, for every mistake at once, those
+  of its shape and those its connectors find:
   `conf/local/watchlist.toml:9: conector: this key is not known here`.
 - A company of the watchlist names its connector and gives the settings that one asks for: the
   example shows them. Another name, or another setting, is refused the same way.
