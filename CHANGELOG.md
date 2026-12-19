@@ -70,6 +70,10 @@ configuration may change in a **minor** version; a **patch** version fixes a bug
   at once is pointed at with a warning.
 - An answer that gives one identifier to two postings is refused whole, as an answer with a posting
   that cannot be read is.
+- The client reads the `robots.txt` of the site of a company before it asks an address there, by the
+  rules of RFC 9309, once for a run: an address the file forbids is not asked, and the company is
+  reported as refused. A `Crawl-delay` is kept up to a minute. A host a source documents for programs
+  is asked as before.
 
 ### Fixed
 
