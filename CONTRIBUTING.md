@@ -117,6 +117,7 @@ person is committed, and none is pasted into an issue or a pull request.
 | The script that answers in place of the network, and the clock that counts the waits | `Script`, `Clock` and `a_client` in `tests/fakes.py` |
 | A connector on that script, the company of the example it is asked for, and the body of a recorded answer | `a_connector`, `example_company` and `recorded` in `tests/fakes.py` |
 | Several sources at once, each host answering from a script of its own | `Hosts` in `tests/fakes.py` |
+| A source that answers by address, for code that asks more than one: the rules of a site, then its postings | `Routes` and `a_client_on` in `tests/fakes.py` |
 | What every connector owes the port, checked for each one of the registry | `tests/test_connectors.py` |
 | Which key of a source becomes which field | `tests/test_<connector>.py` |
 

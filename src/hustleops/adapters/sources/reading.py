@@ -2,8 +2,8 @@
 
 Everything that can go wrong between a company of the watchlist and its postings ends
 here as an error of the domain, which names the source and the company: settings that
-are not those of the connector, a source that does not answer or that refuses, an
-answer in another shape. A connector keeps what is particular to its source: the
+are not those of the connector, a source that does not answer or that refuses, a site
+whose `robots.txt` forbids the address, an answer in another shape. A connector keeps what is particular to its source: the
 address, where the postings are in the answer, and which key becomes which field.
 
 An answer is read strictly (ADR-0020): one posting that cannot be read refuses the
@@ -23,6 +23,7 @@ from hustleops.adapters.http_client import (
     AskedTooOftenError,
     HttpClient,
     NoAnswerError,
+    NotAllowedError,
 )
 from hustleops.domain.errors import (
     SourceRefusedError,
@@ -81,13 +82,21 @@ def written(*, value: str | None) -> str | None:
 
 class Reading:
     """One question to a source: which source, for which company, through which
-    client.
+    client, and whether the source is read on the site of the company.
     """
 
-    def __init__(self, *, source: str, company: Company, client: HttpClient) -> None:
+    def __init__(
+        self,
+        *,
+        source: str,
+        company: Company,
+        client: HttpClient,
+        on_a_site: bool = False,
+    ) -> None:
         self.source: str = source
         self.company: Company = company
         self.client: HttpClient = client
+        self.on_a_site: bool = on_a_site
 
     def settings[Wanted: Value](self, *, shape: type[Wanted]) -> Wanted:
         """The settings of the company, as the connector needs them.
@@ -107,8 +116,10 @@ class Reading:
     def answer(self, *, url: str, params: Mapping[str, str] | None = None) -> JsonValue:
         """Ask an address of the source, and return its answer read as JSON."""
         try:
-            answer: Answer = self.client.get(url=url, params=params)
-        except AskedTooOftenError as error:
+            answer: Answer = self.client.get(
+                url=url, params=params, on_a_site=self.on_a_site
+            )
+        except (AskedTooOftenError, NotAllowedError) as error:
             raise SourceRefusedError(
                 source=self.source, company=self.company.name, reason=error.reason
             ) from error

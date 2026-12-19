@@ -26,8 +26,8 @@ class SourceError(Exception):
 
 
 class SourceRefusedError(SourceError):
-    """The source will not serve the request: it asks for a login, forbids, or says
-    that it was asked too often.
+    """The source will not serve the request: it asks for a login, forbids, says that
+    it was asked too often, or the `robots.txt` of its site forbids the address.
 
     A connector stops there and does not insist (ADR-0007).
     """
