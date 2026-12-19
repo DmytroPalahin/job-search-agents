@@ -1,0 +1,50 @@
+{
+  "offset": 0,
+  "limit": 100,
+  "totalFound": 1,
+  "content": [
+    {
+      "id": "744000099000103",
+      "name": "Support Engineer, Tracking",
+      "uuid": "c2d47f80-1e96-4a3b-b5c1-9f0a3d8e0103",
+      "refNumber": "REF103C",
+      "company": {
+        "identifier": "hooli-freight-example",
+        "name": "Hooli Freight"
+      },
+      "releasedDate": "2026-12-11T07:05:00.000Z",
+      "location": {
+        "remote": true,
+        "hybrid": false
+      },
+      "industry": {
+        "id": "transportation_trucking_railroad",
+        "label": "Transportation/Trucking/Railroad"
+      },
+      "department": {
+        "id": "3003",
+        "label": "Support"
+      },
+      "function": {
+        "id": "engineering",
+        "label": "Engineering"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "mid_senior_level",
+        "label": "Mid-Senior Level"
+      },
+      "customField": [],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/hooli-freight-example/postings/744000099000103",
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "offset": 0,
+  "limit": 100,
+  "totalFound": 2,
+  "content": [
+    {
+      "id": "744000099000101",
+      "name": "Route Planning Engineer",
+      "uuid": "0f8b6a52-3c1d-4e7a-9b20-5d1c7e4a0101",
+      "refNumber": "REF101A",
+      "company": {
+        "identifier": "hooli-freight-example",
+        "name": "Hooli Freight"
+      },
+      "releasedDate": "2026-12-02T08:15:00.000Z",
+      "location": {
+        "city": "Rotterdam",
+        "region": "South Holland",
+        "country": "nl",
+        "remote": false,
+        "hybrid": true,
+        "latitude": "51.9244",
+        "longitude": "4.4777",
+        "fullLocation": "Rotterdam, South Holland, Netherlands"
+      },
+      "industry": {
+        "id": "transportation_trucking_railroad",
+        "label": "Transportation/Trucking/Railroad"
+      },
+      "department": {
+        "id": "3001",
+        "label": "Engineering"
+      },
+      "function": {
+        "id": "engineering",
+        "label": "Engineering"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "mid_senior_level",
+        "label": "Mid-Senior Level"
+      },
+      "customField": [],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/hooli-freight-example/postings/744000099000101",
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    },
+    {
+      "id": "744000099000102",
+      "name": "Data Analyst, Customs",
+      "uuid": "5a1e9c37-7b42-4d08-8f63-2e9b0c6d0102",
+      "refNumber": "REF102B",
+      "company": {
+        "identifier": "hooli-freight-example",
+        "name": "Hooli Freight"
+      },
+      "releasedDate": "2026-12-09T13:40:00.000Z",
+      "location": {
+        "city": "Antwerp",
+        "country": "be",
+        "remote": false,
+        "hybrid": false
+      },
+      "industry": {
+        "id": "transportation_trucking_railroad",
+        "label": "Transportation/Trucking/Railroad"
+      },
+      "department": {
+        "id": "3002",
+        "label": "Data"
+      },
+      "function": {
+        "id": "engineering",
+        "label": "Engineering"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "mid_senior_level",
+        "label": "Mid-Senior Level"
+      },
+      "customField": [],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/hooli-freight-example/postings/744000099000102",
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:tt="https://teamtailor.com/locations">
+  <channel>
+    <title>Wonka Energy</title>
+    <description>Jobs at Wonka Energy</description>
+    <link>https://wonka-energy-example.teamtailor.com/jobs</link>
+    <item>
+      <title>Developer Advocate</title>
+      <description>&lt;p&gt;Those who build on the data of Wonka Energy ask questions. You answer them, and you write down the answers.&lt;/p&gt;</description>
+      <pubDate>Fri, 11 Dec 2026 08:45:00 +0100</pubDate>
+      <link>https://wonka-energy-example.teamtailor.com/jobs/5100103-developer-advocate</link>
+      <remoteStatus>fully</remoteStatus>
+      <guid>e4c09b72-5d18-4f3a-8b60-7a2d1e5f0103</guid>
+      <tt:locations/>
+      <tt:department>Engineering</tt:department>
+      <tt:role>Developer Relations</tt:role>
+      <tt:division/>
+    </item>
+  </channel>
+</rss>
