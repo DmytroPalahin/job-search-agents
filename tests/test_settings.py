@@ -381,7 +381,8 @@ def test_a_malformed_profile_is_refused_with_the_line_and_the_reason(
 
 
 NO_CONNECTOR = (
-    "the package has no connector of this name; it has ashby, greenhouse, lever"
+    "the package has no connector of this name; it has ashby, greenhouse, lever, "
+    "recruitee, smartrecruiters, teamtailor"
 )
 
 
@@ -564,7 +565,11 @@ def test_the_examples_of_the_repository_pass_the_validation_of_a_real_file() -> 
 
 
 def test_the_examples_say_that_they_are_invented_and_point_at_no_real_board() -> None:
-    """An example is copied, then run: what it names at a source must not exist."""
+    """An example is copied, then run: what it names at a source must not exist.
+
+    A company is found by a name, or by the host of its career site: the name, and
+    the first name of the host, say that they are an example.
+    """
     for name in ("watchlist.toml", "profile.toml"):
         text: str = (EXAMPLES / name).read_text(encoding="utf-8")
         assert "This one is invented." in text
@@ -573,7 +578,9 @@ def test_the_examples_say_that_they_are_invented_and_point_at_no_real_board() ->
     for company in watchlist.companies:
         assert company.settings, f"{company.name} has no settings to show"
         for setting in company.settings.values():
-            assert setting.endswith("-example"), f"{company.name}: {setting}"
+            assert setting.partition(".")[0].endswith("-example"), (
+                f"{company.name}: {setting}"
+            )
 
 
 def test_the_example_watchlist_shows_every_connector_and_names_its_settings() -> None:
