@@ -59,6 +59,10 @@ configuration may change in a **minor** version; a **patch** version fixes a bug
   second, read through defusedxml. A company that takes several requests is read whole or refused. An
   identifier SmartRecruiters does not know reads as an empty board, and Recruitee asks for a token of
   the company from 10 February 2027.
+- Plainer refusals. The reason a posting cannot be read is a sentence of the project,
+  `posting 2 (id 4102): text: this text is empty`, where it was one of pydantic. One reading of a
+  watchlist lists what its shape and its connectors refuse: a key written wrong in one company no
+  longer hides the connector nobody wrote in another.
 - The store: the postings are kept in PostgreSQL, through a port, `Store`, and its adapter on psycopg,
   in plain SQL. A posting collected twice is kept once; one whose content changed gets a new version
   and keeps the others; one its source no longer returns is marked as gone, and no longer is when it
