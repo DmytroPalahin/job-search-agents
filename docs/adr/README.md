@@ -33,6 +33,9 @@ it brings (✅) and costs (⚠️). [ADR-0001](0001-record-architecture-decision
 | [ADR-0025](0025-the-store-is-tested-on-a-real-postgresql.md) | The store is tested on a real PostgreSQL, in databases the tests own | Accepted |
 | [ADR-0026](0026-a-run-reads-every-company-and-says-what-it-could-not-read.md) | A run reads every company, and says what it could not read | Accepted |
 | [ADR-0027](0027-robots-txt-is-read-on-the-site-of-a-company.md) | robots.txt is read on the site of a company | Accepted |
+| [ADR-0028](0028-defusedxml-reads-the-xml-of-a-source.md) | defusedxml reads the XML of a source | Accepted |
+| [ADR-0029](0029-a-company-may-take-several-requests-and-is-read-whole.md) | A company may take several requests, and is read whole | Accepted |
+| [ADR-0030](0030-three-more-sources-read-without-a-key.md) | Three more sources, read without a key | Accepted |
 
 ## 📝 Add a record
 
