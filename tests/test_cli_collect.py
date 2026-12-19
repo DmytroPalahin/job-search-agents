@@ -493,10 +493,16 @@ def test_a_watchlist_that_is_refused_is_printed_with_its_lines_and_nothing_is_re
     assert main(argv=["collect"]) == 2
     lines, errors = printed(capsys)
     assert lines == []
-    # one line per problem, as the file and the line: nothing is put before it
+    # one line per problem, as the file and the line: nothing is put before it, and
+    # the connector nobody wrote is said in the same reading as the key written wrong
     assert errors.splitlines() == [
         f"{tmp_path}/watchlist.toml:1: connector: this key is missing",
         f"{tmp_path}/watchlist.toml:3: conector: this key is not known here",
+        (
+            f"{tmp_path}/watchlist.toml:7: connector: the package has no connector of "
+            "this name; it has ashby, greenhouse, lever, recruitee, smartrecruiters, "
+            "teamtailor"
+        ),
     ]
     assert network.clients == 0
 

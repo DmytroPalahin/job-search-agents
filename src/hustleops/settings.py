@@ -12,7 +12,8 @@ invented example of each file in `conf/example/`, and the names of the variables
 A file that cannot be used is refused whole, with every problem found in it: the file,
 the line, and the reason. Nothing is read half, and nothing is guessed. A watchlist is
 also held to the connectors of the package (ADR-0019): a company names one of them, and
-gives the settings that one asks for.
+gives the settings that one asks for. One reading says both: what the shape of the file
+refuses, and what the connectors do.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -27,7 +28,7 @@ from pydantic import SecretStr, ValidationError
 from hustleops.adapters.sources import CONNECTORS
 from hustleops.domain.profile import Profile
 from hustleops.domain.value import Value
-from hustleops.domain.watchlist import Watchlist
+from hustleops.domain.watchlist import Company, Watchlist
 
 # the folder of the private files, from where the command is run, unless this variable
 # of the environment names another one
@@ -163,22 +164,28 @@ def read_settings(*, environment: Mapping[str, str] | None = None) -> Settings:
 def read_watchlist(*, path: Path) -> Watchlist:
     """Read a watchlist: the one validation for a private file and for the example.
 
-    Once the file has the shape of a watchlist, each company is held to its
-    connector: the package must have one of that name, and the settings must be the
-    ones it asks for.
+    The file is held to the shape of a watchlist, and each company to its connector:
+    the package must have one of that name, and the settings must be the ones it
+    asks for.
     """
     return read_file(path=path, shape=Watchlist, also=refused_by_the_connectors)
 
 
-def refused_by_the_connectors(watchlist: Watchlist) -> list[Refusal]:
+def refused_by_the_connectors(tables: Mapping[str, Any]) -> list[Refusal]:
     """What the connectors refuse in a watchlist: a `connector` the package does not
     have, and settings that are not those of the connector a company names.
 
     Said when the file is read, with its line, and not at the first run, by a source
-    that would answer that it knows no such company.
+    that would answer that it knows no such company. Each company is asked about on
+    its own, as the file writes it: a mistake elsewhere in the file, which its shape
+    refuses, does not put off what is said here to the next reading.
     """
+    written: object = tables.get("companies")
     refused: list[Refusal] = []
-    for position, company in enumerate(watchlist.companies):
+    for position, item in enumerate(written if isinstance(written, list) else ()):
+        company: Company | None = company_of(item=item)
+        if company is None:
+            continue
         if company.connector not in CONNECTORS:
             known: str = ", ".join(sorted(CONNECTORS))
             refused.append(
@@ -197,6 +204,26 @@ def refused_by_the_connectors(watchlist: Watchlist) -> list[Refusal]:
     return refused
 
 
+def company_of(*, item: object) -> Company | None:
+    """A company as a watchlist writes it, read by the keys a company has; None when
+    these do not make a company.
+
+    A key the watchlist does not know is left to the shape of the file, which refuses
+    it: the company is held to its connector all the same. A company whose own name,
+    connector or settings cannot be read has nothing a connector could be asked
+    about: the shape says why, and nothing is said twice.
+    """
+    if not isinstance(item, dict):
+        return None
+    known: dict[str, Any] = {
+        key: value for key, value in item.items() if key in Company.model_fields
+    }
+    try:
+        return Company.model_validate(obj=known)
+    except ValidationError:
+        return None
+
+
 def read_profile(*, path: Path) -> Profile:
     """Read a profile: the one validation for a private file and for the example."""
     return read_file(path=path, shape=Profile)
@@ -206,13 +233,14 @@ def read_file[Shape: Value](
     *,
     path: Path,
     shape: type[Shape],
-    also: Callable[[Shape], Sequence[Refusal]] | None = None,
+    also: Callable[[Mapping[str, Any]], Sequence[Refusal]] | None = None,
 ) -> Shape:
     """Read a TOML file into its typed object, or raise a SettingsError that lists
     every problem of the file.
 
-    `also` is asked what else it refuses once the file has its shape: a rule the
-    typed object cannot hold by itself.
+    `also` is asked what else it refuses in the tables of the file: a rule the typed
+    object cannot hold by itself. It is asked whether or not the file has its shape,
+    so that one reading lists what both refuse.
     """
     try:
         text: str = path.read_text(encoding="utf-8")
@@ -236,18 +264,21 @@ def read_file[Shape: Value](
             path=path, problems=[syntax_problem(error=error, text=text)]
         ) from error
 
+    refusals: list[Refusal] = []
+    read: Shape | None = None
+    # what pydantic raised for the shape of the file, kept as the cause of the refusal
+    cause: ValidationError | None = None
     try:
-        read: Shape = shape.model_validate(obj=tables)
+        read = shape.model_validate(obj=tables)
     except ValidationError as error:
+        cause = error
+        refusals.extend(refusals_of(error=error))
+    if also is not None:
+        refusals.extend(also(tables))
+    if read is None or refusals:
         raise SettingsError(
-            path=path,
-            problems=problems_of(refusals=refusals_of(error=error), text=text),
-        ) from error
-    further: Sequence[Refusal] = also(read) if also is not None else ()
-    if further:
-        raise SettingsError(
-            path=path, problems=problems_of(refusals=further, text=text)
-        )
+            path=path, problems=problems_of(refusals=refusals, text=text)
+        ) from cause
     return read
 
 

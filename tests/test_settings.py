@@ -457,17 +457,102 @@ def test_a_watchlist_may_say_where_lever_hosts_a_company(tmp_path: Path) -> None
     }
 
 
-def test_a_file_without_the_shape_of_a_watchlist_is_refused_for_its_shape_first(
-    tmp_path: Path,
+# a key no company has, written between the two companies of the watchlist of the tests
+A_KEY_NOBODY_KNOWS = 'careers = "https://careers.acme-robotics.example"'
+
+
+@pytest.mark.parametrize(
+    argnames=("changes", "expected"),
+    argvalues=[
+        (
+            {6: A_KEY_NOBODY_KNOWS, 9: 'connector = "workday"'},
+            [
+                (6, "careers", "this key is not known here"),
+                (9, "connector", NO_CONNECTOR),
+            ],
+        ),
+        (
+            {4: 'connector = "greenhous"', 8: "# no name"},
+            [(4, "connector", NO_CONNECTOR), (7, "name", "this key is missing")],
+        ),
+        (
+            {4: 'connector = "workday"', 6: A_KEY_NOBODY_KNOWS},
+            [
+                (4, "connector", NO_CONNECTOR),
+                (6, "careers", "this key is not known here"),
+            ],
+        ),
+        (
+            {5: 'settings = { site = "acme-robotics-example" }', 9: "connector = 7"},
+            [
+                (5, "settings.board", "this key is missing"),
+                (5, "settings.site", "this key is not known here"),
+                (9, "connector", "Input should be a valid string"),
+            ],
+        ),
+    ],
+    ids=[
+        "a key nobody knows in one company, a connector nobody wrote in the other",
+        "a connector nobody wrote in one company, no name in the other",
+        "a key nobody knows and a connector nobody wrote, in one company",
+        "the settings of another connector in one company, a number in the other",
+    ],
+)
+def test_one_reading_of_a_watchlist_says_what_its_shape_and_its_connectors_refuse(
+    changes: dict[int, str], expected: list[Refusal], tmp_path: Path
 ) -> None:
-    """The connectors are asked about companies, and there are none to ask about
-    before the file has its shape.
+    """A mistake of the shape does not put off what a connector refuses to the next
+    reading: whoever corrects the file reads every line to correct at once.
     """
-    text: str = with_line(WATCHLIST, 4, 'connector = "greenhous"')
-    text = with_line(text, 8, "# no name")
-    assert refusals(read=read_watchlist, text=text, folder=tmp_path) == [
-        (7, "name", "this key is missing")
-    ]
+    text: str = WATCHLIST
+    for number, line in changes.items():
+        text = with_line(text, number, line)
+    assert refusals(read=read_watchlist, text=text, folder=tmp_path) == expected
+
+
+@pytest.mark.parametrize(
+    argnames=("text", "expected"),
+    argvalues=[
+        (
+            with_line(with_line(WATCHLIST, 4, "connector = 7"), 9, "# no connector"),
+            [
+                (4, "connector", "Input should be a valid string"),
+                (7, "connector", "this key is missing"),
+            ],
+        ),
+        (
+            with_line(WATCHLIST, 5, 'settings = "acme-robotics-example"'),
+            [(5, "settings", "Input should be a valid dictionary")],
+        ),
+        (
+            'companies = ["Acme Robotics"]\n',
+            [
+                (
+                    1,
+                    "companies, item 1",
+                    "Input should be a valid dictionary or instance of Company",
+                )
+            ],
+        ),
+        (
+            'companies = "Acme Robotics"\n',
+            [(1, "companies", "Input should be a valid tuple")],
+        ),
+    ],
+    ids=[
+        "a connector that is not a word, and none",
+        "settings that are not a table",
+        "a company that is not a table",
+        "companies that are not a list",
+    ],
+)
+def test_a_company_that_cannot_be_read_is_said_once_by_the_shape_of_the_file(
+    text: str, expected: list[Refusal], tmp_path: Path
+) -> None:
+    """A connector is asked about a company: where the file writes none that can be
+    read, the shape says why, and no connector adds a second line about it.
+    """
+    assert refusals(read=read_watchlist, text=text, folder=tmp_path) == expected
 
 
 def test_every_problem_of_a_file_is_reported_at_once_in_the_order_of_the_file(
