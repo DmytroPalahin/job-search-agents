@@ -114,6 +114,7 @@ person is committed, and none is pasted into an issue or a pull request.
 | The body of an answer, as the source sends it | `tests/answers/<connector>/<case>.json`; `.xml` for a feed, `.txt` or `.html` for a body that is neither |
 | The cases every connector has | `usual`, `empty`, `unknown-company`, `no-place` |
 | The answers of a source that gives each posting at an address of its own | `tests/answers/smartrecruiters/postings/<id>.json`, one for each posting a recorded list names |
+| The addresses an answer in `.xml` or `.html` links to, which the link check would follow | a host whose first name ends with `-example`: `.lychee.toml` leaves these out |
 | The status of the answer, and the address it is expected at | the test that gives the answer to the client |
 | The script that answers in place of the network, and the clock that counts the waits | `Script`, `Clock` and `a_client` in `tests/fakes.py` |
 | A connector on that script, the company of the example it is asked for, and the body of a recorded answer | `a_connector`, `example_company` and `recorded` in `tests/fakes.py` |
