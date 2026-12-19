@@ -228,7 +228,7 @@ reason.
 
 | Error | Raised when | What follows |
 | --- | --- | --- |
-| `SourceRefusedError` | the source will not serve the request: it asks for a login, forbids, or was asked too often | the connector stops and does not insist |
+| `SourceRefusedError` | the source will not serve the request: it asks for a login, forbids, was asked too often, or the `robots.txt` of its site forbids the address | the connector stops and does not insist |
 | `SourceUnavailableError` | the source did not answer: no answer in time, a connection that fails, a server that keeps failing ([ADR-0021](adr/0021-a-source-that-does-not-answer-has-its-own-error.md)) | nothing to correct: the next run asks again |
 | `UnexpectedAnswerError` | the answer has another shape than the one the connector reads | a connector to repair, or settings that point elsewhere |
 | `UnknownCompanyError` | the source has no company under these settings | a watchlist to correct |
@@ -247,6 +247,7 @@ what the source answered; the manners every source is owed are kept in between, 
 | It obeys the source | a `Retry-After`, in seconds or as a date, is waited for up to 60 seconds; a source that asks for more is left alone at once, until the next run |
 | It does not hurry a host | one second between an answer of a host and the next request to that host |
 | It goes where it was sent | a redirect is not followed, and an address that is not in `http` or `https` is refused before anything is sent |
+| It obeys the rules of a site | before the first address a connector asks on the site of a company, the `robots.txt` of that host is read, once for a run; an address it forbids is not asked, and a `Crawl-delay` longer than a second is kept, up to a minute |
 
 - Every status the client does not ask again for comes back as an `Answer`, its status and its body: a
   `404` or a `403` as much as a `200`. What it means belongs to the connector, which knows its source.
@@ -254,10 +255,18 @@ what the source answered; the manners every source is owed are kept in between, 
   a server that keeps failing) or `AskedTooOftenError` (a source that keeps answering `429`, or asks to
   wait longer than a minute). A connector turns the first into `SourceUnavailableError` and the second
   into `SourceRefusedError`.
+- **`robots.txt` is read on the site of a company**
+  ([ADR-0027](adr/0027-robots-txt-is-read-on-the-site-of-a-company.md)). A connector whose source is
+  read on the career site of each company says so (`on_a_site`), and the client asks the site for its
+  rules first. They are read by [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309), in
+  `hustleops.adapters.robots`: the group that names `hustleops`, or the one of `*`; the longest rule
+  that matches decides, `Allow` wins a tie, `*` and `$` are read. An address the rules forbid raises
+  `NotAllowedError`, a refusal for the connector. A site without the file is asked; a file that moved
+  is followed five times at most; a site that does not answer for its file is asked nothing else in
+  that run. A host a source documents for programs is asked without its file, as the first sources
+  are.
 - It speaks through httpx2 ([ADR-0016](adr/0016-httpx2-speaks-http.md)), which no other module imports:
   no object and no error of the library leaves the client.
-- `robots.txt` is not read: the first sources are documented addresses, published for programs. The
-  client reads it from the day a connector reads the pages of a site.
 - A run makes one client and gives it to its connectors: the client remembers when each host last
   answered. It is not made for two threads.
 - No test calls the network: the tests give the client a script that answers in its place and a clock
@@ -276,7 +285,8 @@ what each status means, and the error of the domain for everything that goes wro
 | it answers `200` with the postings of the company, or with none | nothing: the postings, or an empty list |
 | it answers `404` | `UnknownCompanyError` |
 | it answers `401` or `403`, or keeps answering `429` | `SourceRefusedError` |
-| it does not answer, or keeps answering `5xx` | `SourceUnavailableError` |
+| the `robots.txt` of its site forbids the address, or asks for more than a minute between two requests | `SourceRefusedError`, and the address is not asked |
+| it does not answer, or keeps answering `5xx`, for its postings or for its `robots.txt` | `SourceUnavailableError` |
 | it answers anything else: another status, a body that is not JSON, postings that are not where they were | `UnexpectedAnswerError` |
 | it answers with a posting the connector cannot read: a key that is missing, a value of another type, no text | `UnexpectedAnswerError`, for the whole answer |
 
@@ -572,6 +582,7 @@ Everything about the person is configuration, and none of it is in the repositor
 │   │   └── store.py                        the port of whatever keeps the postings and the runs
 │   ├── adapters/                           how the package speaks to the outside world
 │   │   ├── http_client.py                  the one HTTP client of the connectors, and its manners
+│   │   ├── robots.py                       the rules of a site: its robots.txt, read by RFC 9309
 │   │   ├── sources/                        the connectors, and the registry that names them
 │   │   │   ├── connector.py                what every connector is: a name, its settings, the port
 │   │   │   ├── reading.py                  what the connectors share: a status or an answer that
