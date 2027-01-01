@@ -113,7 +113,7 @@ repos:
   # the rules of .markdownlint-cli2.yaml; pre-commit installs it with Node, and
   # downloads Node when the machine has none
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: v0.24.2
+    rev: v0.25.0
     hooks:
       - id: markdownlint-cli2
 
@@ -162,7 +162,7 @@ repos:
 
   # ---- shell ----
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.11.0.1
+    rev: v0.12.0.1
     hooks:
       - id: shellcheck
 
@@ -175,7 +175,7 @@ repos:
   # ---- python ----
   # uv.lock follows pyproject.toml (the hook runs `uv lock`)
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.15
+    rev: 0.14.0
     hooks:
       - id: uv-lock
 
